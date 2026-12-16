@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pixels · Argun Games</title>
+<meta name="description" content="Use the clues to paint the picture. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Pixels</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="lvl">1</b></span><span>Mistakes<b id="mis">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.ng{display:grid;grid-template-columns:auto repeat(var(--n),1fr);grid-template-rows:auto repeat(var(--n),1fr);gap:4px;touch-action:none}
+.ng .ck{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-family:var(--mono);font-size:clamp(11px,3vw,14px);font-weight:600;line-height:1.25;padding-bottom:4px;color:var(--muted)}
+.ng .rk{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-family:var(--mono);font-size:clamp(11px,3vw,14px);font-weight:600;padding-right:6px;color:var(--muted)}
+.ng .ck.ok,.ng .rk.ok{color:var(--g)}
+.ng .px{aspect-ratio:1;border-radius:8px;background:var(--card);border:1px solid var(--line);transition:background .15s,transform .2s var(--spring)}
+.ng .px.f{background:var(--fg);border-color:var(--fg);animation:pop .25s var(--spring)}
+.ng .px.x{background:var(--tile);position:relative}
+.ng .px.x::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:18px}
+.ng .px.bad{background:var(--accent);border-color:var(--accent);animation:shake .3s}
+.ng.win .px.f{background:var(--p);border-color:var(--p)}
+</style>
+<div class="board" style="--w:460px;--chrome:280px"><div class="ng" id="g"></div><div id="overlay" hidden></div></div>
+<div class="row"><button class="btn on" id="mf">■ Fill</button><button class="btn" id="mx">× Mark</button></div>
+<p class="hint">Numbers show runs of filled squares in each row and column · drag to paint</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g');
+let n, sol, st, lvl = +G.store.get('ag-pixels-lvl') || 1, mis, mode = 'f', drag = null, done;
+const runs = a => { const r = []; let k = 0; a.forEach(v => { if (v) k++; else if (k) { r.push(k); k = 0 } }); if (k) r.push(k); return r.length ? r : [0] };
+function build() {
+  n = lvl < 4 ? 5 : lvl < 9 ? 6 : 7; el.style.setProperty('--n', n);
+  do sol = [...Array(n * n)].map(() => Math.random() < .58 ? 1 : 0); while (sol.filter(Boolean).length < n * 2);
+  st = Array(n * n).fill(0); mis = 0; done = false; G.set('mis', 0); G.set('lvl', lvl); el.classList.remove('win');
+  const row = r => sol.slice(r * n, r * n + n), col = c => sol.filter((_, i) => i % n == c);
+  let h = '<div></div>';
+  for (let c = 0; c < n; c++) h += `<div class="ck" data-c="${c}">${runs(col(c)).join('<br>')}</div>`;
+  for (let r = 0; r < n; r++) { h += `<div class="rk" data-r="${r}">${runs(row(r)).map(v => `<span>${v}</span>`).join('')}</div>`; for (let c = 0; c < n; c++) h += `<button class="px" data-i="${r * n + c}"></button>` }
+  el.innerHTML = h;
+}
+function set(i, m) {
+  if (done || st[i] == 1) return;
+  const b = el.querySelector(`[data-i="${i}"]`);
+  if (m == 'x') { st[i] = st[i] == 2 ? 0 : 2; b.className = 'px' + (st[i] ? ' x' : ''); return }
+  if (!sol[i]) { mis++; G.set('mis', mis); G.sfx('bad'); G.vibe(30); st[i] = 2; b.className = 'px bad'; setTimeout(() => b.className = 'px x', 400); return }
+  st[i] = 1; b.className = 'px f'; G.tone(520 + (i % n) * 40, .04, 'triangle', .05); check();
+}
+function check() {
+  for (let r = 0; r < n; r++) { const ok = [...Array(n).keys()].every(c => !sol[r * n + c] || st[r * n + c] == 1); el.querySelector(`[data-r="${r}"]`).classList.toggle('ok', ok) }
+  for (let c = 0; c < n; c++) { const ok = [...Array(n).keys()].every(r => !sol[r * n + c] || st[r * n + c] == 1); el.querySelector(`[data-c="${c}"]`).classList.toggle('ok', ok) }
+  if (sol.every((v, i) => !v || st[i] == 1)) { done = true; el.classList.add('win'); G.best(lvl); lvl++; G.store.set('ag-pixels-lvl', lvl); setTimeout(() => G.overlay('Picture complete!', `${mis} mistakes`, build, 'Next puzzle'), 700) }
+}
+const at = e => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.classList.contains('px') ? +t.dataset.i : -1 };
+el.addEventListener('pointerdown', e => { const i = at(e); if (i < 0) return; e.preventDefault(); drag = { seen: new Set([i]), m: e.button == 2 ? 'x' : mode }; set(i, drag.m) });
+el.addEventListener('pointermove', e => { if (!drag) return; const i = at(e); if (i >= 0 && !drag.seen.has(i)) { drag.seen.add(i); set(i, drag.m) } });
+addEventListener('pointerup', () => drag = null);
+el.addEventListener('contextmenu', e => e.preventDefault());
+const mb = m => { mode = m; G.$('mf').classList.toggle('on', m == 'f'); G.$('mx').classList.toggle('on', m == 'x') };
+G.$('mf').onclick = () => mb('f'); G.$('mx').onclick = () => mb('x');
+G.best(); build();
+</script>
+</body>
+</html>

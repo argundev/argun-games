@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arrows · Argun Games</title>
+<meta name="description" content="Swipe the way the arrow points — or opposite. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Arrows</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.ar{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;aspect-ratio:1;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);touch-action:none}
+.ar svg{width:42%;transition:transform .12s var(--ease)}
+.ar svg.in{animation:pop .2s var(--spring)}
+.ar small{font-size:13px;color:var(--muted);text-align:center}
+.tb3{position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--tile)}
+.tb3 i{display:block;height:100%;transform-origin:left}
+.ar.bad{animation:shake .3s}
+</style>
+<div class="board" style="--w:440px"><div class="ar" id="g" data-noscroll><svg id="arw" viewBox="0 0 100 100"><path d="M50 12 86 52H62v36H38V52H14z" fill="currentColor"/></svg><small id="rule">Blue: same way · Orange: opposite way</small><div class="tb3"><i id="tb"></i></div></div><div id="overlay" hidden></div></div>
+<p class="hint">Swipe on the board or use arrow keys · be quick</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), arw = G.$('arw'), tb = G.$('tb'), D = ['up', 'right', 'down', 'left'];
+let d, flip, score, left, lim, halt, on = false;
+function next() { d = G.rnd(4); flip = score > 2 && Math.random() < .45; arw.style.transform = `rotate(${d * 90}deg)`; arw.style.color = flip ? 'var(--o)' : 'var(--b)'; arw.classList.remove('in'); void arw.getBoundingClientRect(); arw.classList.add('in'); lim = Math.max(.75, 2 - score * .05); left = lim }
+function go(dir) {
+  if (!on) return; const want = D[flip ? (d + 2) % 4 : d];
+  if (dir == want) { G.score(++score); G.vibe(6); next() } else fail();
+}
+function fail() { on = false; halt(); el.classList.add('bad'); setTimeout(() => el.classList.remove('bad'), 400); G.vibe(50); G.best(score); G.overlay('Wrong way', `Score ${score}`, start) }
+function tick(dt) { left -= dt; tb.style.transform = `scaleX(${Math.max(0, left / lim)})`; tb.style.background = left < lim * .3 ? 'var(--accent)' : 'var(--fg)'; if (left <= 0) fail() }
+function start() { score = 0; G.score(0); on = true; next(); halt = G.loop(tick) }
+G.dir(el, go);
+G.best(); G.overlay('Arrows', 'Blue = swipe that way. Orange = swipe the opposite way.', start);
+</script>
+</body>
+</html>

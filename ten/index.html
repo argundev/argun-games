@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ten · Argun Games</title>
+<meta name="description" content="Box numbers that add up to exactly ten. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Ten</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Time<b id="time">120</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.tn{position:relative;display:grid;grid-template-columns:repeat(8,1fr);gap:4px;aspect-ratio:.8;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);touch-action:none}
+.tn span{display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--o) 16%,var(--card));color:var(--fg);font-family:var(--mono);font-weight:700;font-size:clamp(14px,4.2vw,20px);transition:transform .25s var(--spring),opacity .25s,background .15s}
+.tn span.x{opacity:0;transform:scale(.3)}
+.tn span.in{background:var(--o);color:#fff}
+.tn .box{position:absolute;border:2px solid var(--fg);border-radius:10px;pointer-events:none;background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.tn .box.ok{border-color:var(--g)}
+.sum{font-family:var(--mono);font-size:13px;color:var(--muted);height:18px}
+</style>
+<div class="board" style="--w:400px;--ar:.8;--chrome:250px"><div class="tn" id="g"></div><div id="overlay" hidden></div></div>
+<div class="sum" id="sum"></div>
+<p class="hint">Drag a box around numbers that sum to 10 · each cleared number = 1 point</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const C = 8, R = 10, el = G.$('g'), DUR = 120;
+let g, score, left, halt, on = false, drag = null, box;
+function reset() { g = [...Array(C * R)].map(() => 1 + G.rnd(9)); el.innerHTML = g.map((v, i) => `<span data-i="${i}">${v}</span>`).join('') + '<div class="box" id="box" hidden></div>'; box = G.$('box'); score = 0; G.score(0) }
+const cellAt = e => { const r = el.getBoundingClientRect(), cw = (r.width - 16) / C, ch = (r.height - 16) / R; return [Math.max(0, Math.min(C - 1, Math.floor((e.clientX - r.left - 8) / cw))), Math.max(0, Math.min(R - 1, Math.floor((e.clientY - r.top - 8) / ch)))] };
+function sel() { const [x1, y1] = drag.a, [x2, y2] = drag.b, out = []; for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) out.push(y * C + x); return out }
+function paint() {
+  const s = sel(), sum = s.reduce((a, i) => a + g[i], 0); [...el.children].forEach((e, i) => i < C * R && e.classList.toggle('in', s.includes(i) && g[i] > 0));
+  const a = el.children[s[0]].getBoundingClientRect(), b = el.children[s[s.length - 1]].getBoundingClientRect(), r = el.getBoundingClientRect();
+  box.hidden = false; box.style.cssText = `left:${a.left - r.left - 3}px;top:${a.top - r.top - 3}px;width:${b.right - a.left + 6}px;height:${b.bottom - a.top + 6}px`; box.classList.toggle('ok', sum == 10);
+  G.$('sum').textContent = 'Sum: ' + sum;
+}
+el.addEventListener('pointerdown', e => { if (!on) return; e.preventDefault(); const c = cellAt(e); drag = { a: c, b: c }; paint() });
+addEventListener('pointermove', e => { if (!drag) return; const c = cellAt(e); if (c[0] != drag.b[0] || c[1] != drag.b[1]) { drag.b = c; paint() } });
+addEventListener('pointerup', () => {
+  if (!drag) return; const s = sel().filter(i => g[i] > 0), sum = s.reduce((a, i) => a + g[i], 0);
+  if (sum == 10) { s.forEach(i => { g[i] = 0; el.children[i].classList.add('x') }); score += s.length; G.score(score); G.vibe(10) } else if (s.length > 1) G.sfx('bad');
+  [...el.children].forEach(e => e.classList.remove('in')); box.hidden = true; G.$('sum').textContent = ''; drag = null;
+});
+function tick(dt) { left -= dt; G.set('time', Math.max(0, Math.ceil(left))); if (left <= 0) { on = false; halt(); drag = null; box.hidden = true; G.best(score); G.overlay("Time's up", `You cleared ${score} numbers`, start) } }
+function start() { reset(); left = DUR; on = true; halt = G.loop(tick) }
+G.best(); reset(); G.overlay('Ten', 'Two minutes. Boxes can be any size.', start);
+</script>
+</body>
+</html>

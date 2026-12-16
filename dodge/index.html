@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dodge · Argun Games</title>
+<meta name="description" content="Slide left and right. Don't get hit. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Dodge</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Drag anywhere or use ← → to move</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, PS = 24, PY = H - 56, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c'), keys = G.keys();
+let px, tx, bs, parts, score, t, el, halt, alive = false;
+function reset() { px = tx = W / 2; bs = []; parts = []; score = 0; t = .6; el = 0; G.score(0) }
+function tick(dt) {
+  el += dt;
+  if (keys.arrowleft || keys.a) tx -= 420 * dt;
+  if (keys.arrowright || keys.d) tx += 420 * dt;
+  tx = Math.max(PS / 2 + 4, Math.min(W - PS / 2 - 4, tx));
+  px += (tx - px) * Math.min(1, dt * 16);
+  if ((t -= dt) <= 0) {
+    t = Math.max(.16, .7 - el * .012);
+    const s = 16 + G.rnd(26);
+    bs.push({ x: Math.random() * (W - s), y: -s, s, v: 170 + el * 7 + Math.random() * 90, r: Math.random() * 6 });
+  }
+  for (const b of bs) {
+    b.y += b.v * dt; b.r += dt * 2;
+    if (!b.done && b.y > PY + PS) { b.done = 1; G.score(++score) }
+    if (alive && b.x < px + PS / 2 - 3 && b.x + b.s > px - PS / 2 + 3 && b.y < PY + PS - 3 && b.y + b.s > PY + 3) return die();
+  }
+  bs = bs.filter(b => b.y < H + 40);
+  draw(dt);
+}
+function die() {
+  alive = false; halt();
+  for (let i = 0; i < 24; i++) { const a = Math.random() * 7, v = 80 + Math.random() * 260; parts.push({ x: px, y: PY + PS / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1 }) }
+  const stopP = G.loop(dt => { parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.l -= dt * 1.4 }); draw(); if (parts.every(p => p.l <= 0)) stopP() });
+  G.best(score); setTimeout(() => G.overlay('Hit!', `You dodged ${score}`, start), 500);
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  G.text(ctx, score, W / 2, H / 2 - 40, 120, c.tile, 700);
+  bs.forEach(b => { ctx.save(); ctx.translate(b.x + b.s / 2, b.y + b.s / 2); ctx.rotate(b.r); G.rr(ctx, -b.s / 2, -b.s / 2, b.s, b.s, 5, c.accent); ctx.restore() });
+  if (alive) G.av(ctx, px, PY + PS / 2, PS * .62, { look: -Math.PI / 2 });
+  parts.forEach(p => { if (p.l > 0) { ctx.globalAlpha = p.l; G.dot(ctx, p.x, p.y, 3, c.fg) } }); ctx.globalAlpha = 1;
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+const mv = e => { tx = G.pos(e, cv, W, H).x };
+cv.addEventListener('pointerdown', mv); cv.addEventListener('pointermove', e => { if (e.pointerType != 'mouse' || e.buttons || true) mv(e) });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Dodge', 'Blocks fall faster and faster.', start);
+</script>
+</body>
+</html>

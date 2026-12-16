@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Digits · Argun Games</title>
+<meta name="description" content="Remember the number. It keeps growing. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Digits</b><small>Argun Games</small></div><div class="stats"><span>Digits<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.dg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;aspect-ratio:1.6;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.num{font-family:var(--mono);font-size:clamp(26px,7.5vw,44px);font-weight:600;letter-spacing:.08em;word-break:break-all;text-align:center;line-height:1.2}
+.tb2{width:70%;height:5px;border-radius:3px;background:var(--tile);overflow:hidden}
+.tb2 i{display:block;height:100%;background:var(--b);transform-origin:left}
+.ent{font-family:var(--mono);font-size:clamp(24px,7vw,40px);min-height:1.3em;letter-spacing:.08em;border-bottom:3px solid var(--fg);padding:0 8px;min-width:120px;text-align:center;word-break:break-all}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:min(100%,300px)}
+.kp button{height:52px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-family:var(--mono);font-size:22px;font-weight:600;transition:transform .12s var(--spring)}
+.kp button:active{transform:scale(.9)}
+</style>
+<div class="board" style="--w:520px;--ar:1.6;--chrome:380px"><div class="dg" id="g"></div><div id="overlay" hidden></div></div>
+<div class="kp" id="kp"></div>
+<p class="hint">Memorise the number, then type it back · keyboard works too</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), kp = G.$('kp');
+let n, num, typed, phase = 'idle';
+kp.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '✓'].map(v => `<button data-v="${v}">${v}</button>`).join('');
+async function round() {
+  num = [...Array(n)].map((_, i) => i == 0 ? 1 + G.rnd(9) : G.rnd(10)).join(''); typed = ''; phase = 'show';
+  const ms = 1000 + n * 600;
+  el.innerHTML = `<div class="num">${num}</div><div class="tb2"><i id="tb"></i></div>`;
+  const tb = G.$('tb'); tb.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, fill: 'forwards' });
+  await G.sleep(ms); phase = 'input'; paint();
+}
+function paint() { el.innerHTML = `<small style="color:var(--muted)">What was the number?</small><div class="ent">${typed || '&nbsp;'}</div>` }
+function key(v) {
+  if (phase != 'input') return;
+  if (v == '⌫') typed = typed.slice(0, -1); else if (v == '✓') return check(); else if (typed.length < n) { typed += v; G.sfx('tap') }
+  paint(); if (typed.length == n) setTimeout(check, 150);
+}
+function check() {
+  if (phase != 'input') return; phase = 'res';
+  if (typed == num) { G.score(n); G.best(n); el.innerHTML = `<div class="num" style="color:var(--g)">${num}</div><small style="color:var(--muted)">Correct!</small>`; n++; setTimeout(round, 900) }
+  else { G.sfx('bad'); el.innerHTML = `<div class="num" style="color:var(--g)">${num}</div><div class="num" style="color:var(--accent);text-decoration:line-through;font-size:.8em">${typed || '—'}</div>`; setTimeout(() => G.overlay('Not quite', `You remembered ${n - 1} digits`, start), 1400) }
+}
+kp.onclick = e => { const b = e.target.closest('button'); if (b) key(b.dataset.v) };
+addEventListener('keydown', e => { if (/^\d$/.test(e.key)) key(e.key); if (e.key == 'Backspace') key('⌫'); if (e.key == 'Enter') key('✓') });
+function start() { n = 3; G.score(0); round() }
+G.best(); el.innerHTML = '<div class="num">• • •</div>'; G.overlay('Digits', 'Starts with 3 digits. One more each round.', start);
+</script>
+</body>
+</html>

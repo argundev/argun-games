@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>React · Argun Games</title>
+<meta name="description" content="Wait for it… tap! How fast are you? Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>React</b><small>Argun Games</small></div><div class="stats"><span>Last<b id="last">—</b></span><span>Avg<b id="avg">—</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<style>
+.rx{aspect-ratio:1.2;border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;background:var(--card);border:1px solid var(--line);cursor:pointer;transition:background .15s;touch-action:manipulation;padding:20px}
+.rx h2{font-size:clamp(30px,8vw,52px);letter-spacing:-.05em;font-weight:700}
+.rx p{color:var(--muted);font-size:14px}
+.rx.wait{background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.rx.go{background:var(--g);color:#fff;border-color:var(--g)}
+.rx.go p{color:rgba(255,255,255,.8)}
+.rx.early{background:var(--accent);color:#fff}
+.rx.early p{color:rgba(255,255,255,.85)}
+.dots{display:flex;gap:6px;margin-top:10px}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.dots i.on{background:currentColor}
+</style>
+<div class="board" style="--w:520px;--ar:1.2"><div class="rx" id="g"><h2>Tap to start</h2><p>When the screen turns green, tap as fast as you can.</p><div class="dots" id="dots"></div></div></div>
+<p class="hint">5 rounds · tap, click or press space</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), h = el.querySelector('h2'), p = el.querySelector('p'), dots = G.$('dots');
+let state = 'idle', t0, tm, times = [];
+const set = (cls, a, b) => { el.className = 'rx ' + cls; h.textContent = a; p.textContent = b; dots.innerHTML = [...Array(5)].map((_, i) => `<i class="${i < times.length ? 'on' : ''}"></i>`).join('') };
+function arm() { state = 'wait'; set('wait', 'Wait…', 'for green'); tm = setTimeout(() => { state = 'go'; t0 = performance.now(); set('go', 'TAP!', ''); G.tone(880, .08, 'square', .05) }, 1200 + Math.random() * 2800) }
+function press() {
+  if (state == 'idle' || state == 'res') { if (times.length >= 5) times = []; return arm() }
+  if (state == 'wait') { clearTimeout(tm); state = 'res'; G.sfx('bad'); G.vibe(40); return set('early', 'Too soon!', 'Tap to try again') }
+  if (state == 'go') {
+    const ms = Math.round(performance.now() - t0); times.push(ms); state = 'res';
+    G.set('last', ms); const avg = Math.round(times.reduce((a, b) => a + b) / times.length); G.set('avg', avg);
+    G.best(ms, true); G.sfx('score');
+    if (times.length >= 5) set('', avg + ' ms', `Average of 5 · ${avg < 220 ? 'lightning ⚡' : avg < 280 ? 'sharp' : avg < 350 ? 'solid' : 'keep practising'} · tap to go again`);
+    else set('', ms + ' ms', `Round ${times.length}/5 · tap to continue`);
+  }
+}
+el.addEventListener('pointerdown', e => { e.preventDefault(); press() });
+addEventListener('keydown', e => { if (e.key == ' ' || e.key == 'Enter') { e.preventDefault(); if (!e.repeat) press() } });
+const b = G.best(null, true); if (b) G.$('best').textContent = b;
+set('', 'Tap to start', 'When the screen turns green, tap as fast as you can.');
+</script>
+</body>
+</html>

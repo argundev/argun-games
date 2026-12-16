@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Argun Games</title>
+<meta name="description" content="100 tiny, free browser games hosted by Argun. Arcade, puzzle, board and reflex games. Free, no sign-ups — play on desktop or phone.">
+<meta property="og:title" content="Argun Games">
+<meta property="og:description" content="100 tiny, free browser games hosted by Argun. No sign-ups, just play.">
+<meta property="og:url" content="https://games.argun.dev/">
+<meta name="theme-color" content="#FBEDE0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151312" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="assets/base.css?v=20261216d">
+<link rel="stylesheet" href="assets/home.css?v=20261216d">
+<script src="assets/i18n.js?v=20261216d"></script>
+<script src="assets/argun.js?v=20261216d"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./" id="brand">Argun <em>Games</em></a>
+    <nav id="nav"><a class="ext" href="#games" data-t="games">Games</a><a class="ext" href="https://argun.dev">argun.dev ↗</a></nav>
+  </header>
+
+  <section class="cab" id="cab" aria-label="Argun Games">
+    <canvas id="toyc" aria-hidden="true"></canvas>
+    <div class="cab-in">
+      <div class="host" id="host" role="button" aria-label="Argun"><div class="bubble" id="say" data-notr></div><div id="argun"></div><div class="stand"></div></div>
+      <div>
+        <span class="eyebrow"><i></i><span id="count">100</span>&nbsp;<span data-t="eyebrow">games · free · no sign-ups</span></span>
+        <h1 data-t="h1">Pick a game.<br><span>I'll keep score.</span></h1>
+        <p class="lead" data-t="lead">I'm Argun. I collected a hundred tiny games you can play right here — on your phone or your computer. No downloads, no accounts. Just play.</p>
+        <div class="cta">
+          <a class="go" id="lucky" href="#"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><span data-t="lucky">Surprise me</span></a>
+          <a class="ghost" href="#games" data-t="browse">Browse all</a>
+        </div>
+      </div>
+    </div>
+    <div class="marquee" aria-hidden="true"><div id="mq"></div></div>
+  </section>
+
+  <nav class="recent" id="recent" hidden aria-label="Recently played"></nav>
+
+  <div class="toolbar" id="games">
+    <div class="tabs" id="tabs"><span class="ind" id="ind"></span></div>
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search games" autocomplete="off"><kbd>/</kbd></label>
+  </div>
+
+  <ul class="grid" id="grid" data-notr></ul>
+  <div class="empty" id="empty" hidden><div id="empty-argun"></div><span data-t="empty">No games found. Try another word?</span></div>
+
+  <div class="ad" data-ad="home" hidden></div>
+
+  <footer>
+    <div class="sleep" id="sleep"></div>
+    <div class="big">Argun<em> Games</em></div>
+    <div id="langslot"></div>
+    <nav class="legal"><span>© 2026 argun.dev</span><a href="legal/privacy/" data-t="privacy">Privacy Policy</a><a href="legal/terms/" data-t="terms">Terms of Service</a><a href="legal/imprint/" data-t="imprint">Imprint</a><a href="https://argun.dev">argun.dev</a><a href="mailto:hello@argun.dev">hello@argun.dev</a></nav>
+  </footer>
+</div>
+
+<script src="assets/catalog.js?v=20261216d"></script>
+<script src="assets/ads.js?v=20261216d"></script>
+<script>
+(() => {
+  const TR = I18N.lang === 'tr', L = (en, tr) => TR ? tr : en;
+  const read = k => { try { return localStorage.getItem(k) } catch (e) { return null } };
+  const file = location.protocol === 'file:';
+  const href = k => k + '/' + (file ? 'index.html' : '');
+  if (file) document.querySelectorAll('a[href^="legal/"]').forEach(a => a.href = a.getAttribute('href') + 'index.html');
+  const $ = id => document.getElementById(id);
+  const GT = window.GAMES_TR || {};
+  const nm = g => L(g.n, (GT[g.k] || [])[0] || g.n), ds = g => L(g.d, (GT[g.k] || [])[1] || g.d);
+  const CAT = { Arcade: 'Arcade', Puzzle: 'Bulmaca', Board: 'Masa', Reflex: 'Refleks', All: 'Tümü' };
+  const unit = { mines: 's', order: 's', sudoku: 's', react: 'ms', second: 'ms', find: 's' };
+
+  // static texts
+  const S = { games: 'Oyunlar', eyebrow: 'oyun · ücretsiz · üyelik yok', h1: 'Bir oyun seç.<br><span>Skoru ben tutarım.</span>',
+    lead: 'Ben Argun. Burada oynayabileceğin yüz küçük oyun topladım — telefonunda ya da bilgisayarında. İndirme yok, hesap yok. Sadece oyna.',
+    lucky: 'Beni şaşırt', browse: 'Hepsine bak', empty: 'Oyun bulunamadı. Başka bir kelime dene?', privacy: 'Gizlilik Politikası', terms: 'Kullanım Koşulları', imprint: 'Künye' };
+  if (TR) { document.querySelectorAll('[data-t]').forEach(e => { const v = S[e.dataset.t]; if (v) e.innerHTML = v }); $('q').placeholder = 'Oyun ara'; document.title = 'Argun Games — 100 küçük oyun' }
+  $('brand').insertAdjacentHTML('afterbegin', PAD_ICON);
+  $('nav').prepend(I18N.switcher()); $('langslot').append(I18N.switcher());
+  $('count').textContent = GAMES.length;
+
+  // Argun host
+  const lines = [
+    ['Hi! I am Argun. Pick anything — I will cheer.', 'Selam! Ben Argun. Bir şey seç — tezahürat yaparım.'],
+    ['Try flinging the balls behind me. Wheee!', 'Arkamdaki topları fırlatmayı dene. Vııı!'],
+    ['Stuck? Press “Surprise me”. I choose well.', 'Kararsız mısın? “Beni şaşırt”a bas. İyi seçerim.'],
+    ['My favourite? Probably Snake. Or Stack. Or…', 'En sevdiğim mi? Galiba Yılan. Ya da Kule. Ya da…'],
+    ['Every game saves your best score. Right here, on your device.', 'Her oyun en iyi skorunu kaydeder. Burada, kendi cihazında.'],
+    ['Tickle me again and I will hop. I warned you.', 'Bir daha gıdıklarsan zıplarım. Uyardım.']
+  ];
+  let li = 0, mood = '';
+  const host = $('host'), say = $('say');
+  const face = m => { if (m !== mood) { mood = m; $('argun').innerHTML = ARGUN(m, 180, { float: true }) } };
+  const speak = (i, m) => { say.textContent = L(lines[i][0], lines[i][1]); say.style.animation = 'none'; void say.offsetWidth; say.style.animation = ''; face(m) };
+  speak(0, 'selam');
+  host.addEventListener('click', () => { li = (li + 1) % lines.length; speak(li, ['mutlu', 'dusunuyor', 'saskin', 'selam'][li % 4]); const a = host.querySelector('.argun'); a.classList.remove('hop'); void a.getBoundingClientRect(); a.classList.add('hop') });
+  $('sleep').innerHTML = ARGUN('sakin', 74);
+  $('empty-argun').innerHTML = ARGUN('dusunuyor', 90);
+
+  // marquee
+  const names = GAMES.map(g => `<span>${nm(g)}</span>`), mq = names.map((n, i) => i % 9 == 4 ? `<b>${L('★ insert coin ★', '★ jeton at ★')}</b>` + n : n).join('');
+  $('mq').innerHTML = mq + mq;
+
+  // cards — each with Argun peeking
+  if (window.ARGUN_SPRITE) document.body.insertAdjacentHTML('afterbegin', ARGUN_SPRITE());
+  const AGU = m => window.ARGUN_USE ? ARGUN_USE(m) : '';
+  const MOODS = ['selam', 'mutlu', 'saskin', 'dusunuyor', 'mutlu', 'selam'];
+  $('grid').innerHTML = GAMES.map((g, i) => {
+    const b = read('ag-best-' + g.k);
+    return `<li style="--i:${i}" data-c="${g.c}" data-q="${(g.n + ' ' + g.d + ' ' + nm(g) + ' ' + ds(g) + ' ' + g.c + ' ' + CAT[g.c]).toLowerCase()}">
+      <a class="cart" href="${href(g.k)}" style="--h:var(--${g.h})">
+        <div class="thumb"><span class="no">${String(i + 1).padStart(2, '0')}</span>${b && +b ? `<span class="pill">★ ${b}${unit[g.k] || ''}</span>` : ''}<svg viewBox="0 0 48 48" aria-hidden="true">${g.s}</svg>${AGU(MOODS[i % MOODS.length])}</div>
+        <div class="meta"><h2>${nm(g)}<span>${L(g.c, CAT[g.c])}</span></h2><p>${ds(g)}</p></div>
+      </a></li>`;
+  }).join('');
+
+  // tabs + search
+  const cats = ['All', ...new Set(GAMES.map(g => g.c))], tabs = $('tabs'), ind = $('ind'), q = $('q');
+  let cat = 'All';
+  cats.forEach(c => { const b = document.createElement('button'); b.innerHTML = `${L(c, CAT[c])}<sup>${c == 'All' ? GAMES.length : GAMES.filter(g => g.c == c).length}</sup>`; b.onclick = () => { cat = c; filter(); move(b) }; tabs.append(b) });
+  const move = b => { tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x == b)); ind.style.left = b.offsetLeft + 'px'; ind.style.width = b.offsetWidth + 'px' };
+  function filter() {
+    const s = q.value.trim().toLocaleLowerCase(TR ? 'tr' : 'en'); let n = 0;
+    $('grid').querySelectorAll('li').forEach(li => { const ok = (cat == 'All' || li.dataset.c == cat) && (!s || li.dataset.q.includes(s)); li.hidden = !ok; if (ok) { li.style.setProperty('--i', n++ % 12); li.style.animation = 'none'; void li.offsetWidth; li.style.animation = '' } });
+    $('empty').hidden = n > 0;
+  }
+  q.oninput = filter;
+  addEventListener('keydown', e => { if (e.key == '/' && document.activeElement != q) { e.preventDefault(); q.focus() } });
+  const first = tabs.querySelector('button');
+  requestAnimationFrame(() => move(first));
+  addEventListener('resize', () => move(tabs.querySelector('.on') || first));
+  if (document.fonts) document.fonts.ready.then(() => move(tabs.querySelector('.on') || first));
+  $('lucky').onclick = e => { e.preventDefault(); location.href = href(GAMES[Math.random() * GAMES.length | 0].k) };
+
+  // recently played
+  let recent = [];
+  try { recent = JSON.parse(read('ag-recent') || '[]') } catch (e) {}
+  const by = Object.fromEntries(GAMES.map(g => [g.k, g]));
+  recent = recent.filter(r => by[r.k]).slice(0, 8);
+  if (recent.length) {
+    const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? L('now', 'şimdi') : s < 3600 ? (s / 60 | 0) + L('m', 'dk') : s < 86400 ? (s / 3600 | 0) + L('h', 'sa') : (s / 86400 | 0) + L('d', 'g') };
+    const nav = $('recent'); nav.dataset.notr = '';
+    nav.innerHTML = `<span class="lbl">${L('Continue', 'Devam et')}</span>` + recent.map(r => { const g = by[r.k]; return `<a href="${href(g.k)}" style="--h:var(--${g.h})"><i><svg viewBox="0 0 48 48">${g.s}</svg></i>${nm(g)}<small>${ago(r.t)}</small></a>` }).join('');
+    nav.hidden = false;
+  }
+
+  // ---- toy: bouncy balls inside the cabinet ----
+  const toy = $('cab'), cv = $('toyc'), x = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pal = ['#FF4A1C', '#FBEDE0', '#FF4A1C', '#FFD9CC', '#EE9A00', '#2a2522'];
+  let W, H, balls = [], grab = null, pt = null, vis = true;
+  function size() { const r = toy.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; x.setTransform(d, 0, 0, d, 0, 0) }
+  const add = (px, py, v = 0) => { const r = 10 + Math.random() * Math.min(W, H) * .06; balls.push({ x: px, y: py, vx: (Math.random() - .5) * 600 * v, vy: (Math.random() - .8) * 500 * v, r, c: Math.random() * pal.length | 0 }); if (balls.length > 34) balls.shift() };
+  size();
+  for (let i = 0; i < 18; i++) add(30 + Math.random() * (W - 60), 30 + Math.random() * H * .5, 1);
+  new ResizeObserver(size).observe(toy);
+  new IntersectionObserver(e => vis = e[0].isIntersecting).observe(toy);
+  const P = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() } };
+  toy.addEventListener('pointerdown', e => {
+    if (e.target.closest('a,button,.host')) return;
+    const p = P(e); grab = balls.slice().reverse().find(b => Math.hypot(b.x - p.x, b.y - p.y) < b.r + 8) || null;
+    if (!grab) for (let i = 0; i < 3; i++) add(p.x, p.y, 1.2);
+    pt = { ...p, vx: 0, vy: 0 };
+  });
+  toy.addEventListener('pointermove', e => { if (!pt) return; const p = P(e), dt = Math.max(1, p.t - pt.t) / 1000; pt = { ...p, vx: (p.x - pt.x) / dt, vy: (p.y - pt.y) / dt }; if (grab) { grab.x = p.x; grab.y = p.y; grab.vx = grab.vy = 0 } });
+  const up = () => { if (grab && pt) { grab.vx = Math.max(-2500, Math.min(2500, pt.vx)); grab.vy = Math.max(-2500, Math.min(2500, pt.vy)) } grab = null; pt = null };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  let t0 = performance.now();
+  function frame(t) {
+    const dt = Math.max(0, Math.min((t - t0) / 1000, 1 / 30)); t0 = t;
+    if (vis && !reduce) {
+      const floor = H - 44;
+      for (const b of balls) { if (b === grab) continue; b.vy += 1400 * dt; b.vx *= .999; b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.y > floor - b.r) { b.y = floor - b.r; b.vy *= -.72; b.vx *= .96; if (Math.abs(b.vy) < 40) b.vy = 0 } if (b.y < b.r) { b.y = b.r; b.vy *= -.7 }
+        if (b.x < b.r) { b.x = b.r; b.vx *= -.75 } if (b.x > W - b.r) { b.x = W - b.r; b.vx *= -.75 } }
+      for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r;
+        if (d > 0 && d < m) { const nx = dx / d, ny = dy / d, o = (m - d) / 2; if (a !== grab) { a.x -= nx * o; a.y -= ny * o } if (b !== grab) { b.x += nx * o; b.y += ny * o }
+          const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const k = -rv * .9; if (a !== grab) { a.vx -= k * nx * .5; a.vy -= k * ny * .5 } if (b !== grab) { b.vx += k * nx * .5; b.vy += k * ny * .5 } } }
+      }
+    }
+    x.clearRect(0, 0, W, H);
+    x.globalAlpha = .42; for (const b of balls) { x.fillStyle = pal[b.c]; x.beginPath(); x.arc(b.x, b.y, b.r, 0, 7); x.fill() } x.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

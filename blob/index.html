@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blob · Argun Games</title>
+<meta name="description" content="Drop and merge blobs into bigger ones. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Blob</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Move to aim, tap / release to drop · same sizes merge</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, TOP = 90, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+const RS = [14, 19, 25, 31, 38, 46, 54, 63, 72, 82, 94], COLS = ['p', 'o', 'y', 'g', 'b', 'v', 'p', 'o', 'y', 'g', 'b'];
+let bs, aimX, cur, nxt, cool, score, halt, alive = false, over, pops;
+const pickLvl = () => G.rnd(Math.min(5, 3 + Math.floor(score / 300)));
+function reset() { bs = []; aimX = W / 2; cur = pickLvl(); nxt = pickLvl(); cool = 0; score = 0; over = 0; pops = []; G.score(0) }
+function drop() { if (!alive || cool > 0) return; const r = RS[cur]; bs.push({ x: Math.max(r, Math.min(W - r, aimX)), y: TOP - 30, vx: 0, vy: 0, l: cur, age: 0 }); cur = nxt; nxt = pickLvl(); cool = .45; G.sfx('tap') }
+function tick(dt) {
+  cool -= dt; const sub = 4, d = dt / sub;
+  for (let s = 0; s < sub; s++) {
+    for (const b of bs) { b.vy += 1300 * d; b.x += b.vx * d; b.y += b.vy * d; b.vx *= .995; b.age += d; const r = RS[b.l]; if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx) * .3 } if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx) * .3 } if (b.y > H - r) { b.y = H - r; b.vy = -Math.abs(b.vy) * .2; b.vx *= .9 } }
+    for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+      const a = bs[i], b = bs[j]; if (a.dead || b.dead) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, dd = Math.hypot(dx, dy) || .01, m = RS[a.l] + RS[b.l];
+      if (dd < m) {
+        if (a.l == b.l && a.l < RS.length - 1) { a.dead = b.dead = 1; const n = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: 0, vy: -60, l: a.l + 1, age: 0 }; bs.push(n); score += (a.l + 1) * 10; G.score(score); pops.push({ x: n.x, y: n.y, r: RS[n.l], l: 1, col: c[COLS[n.l]] }); G.tone(300 + a.l * 60, .1, 'sine', .1, 1.4); G.vibe(8); continue }
+        const nx = dx / dd, ny = dy / dd, o = (m - dd), ma = RS[a.l] ** 2, mb = RS[b.l] ** 2, ta = mb / (ma + mb), tb = ma / (ma + mb);
+        a.x -= nx * o * ta; a.y -= ny * o * ta; b.x += nx * o * tb; b.y += ny * o * tb;
+        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const jj = -rv * 1.2; a.vx -= jj * nx * ta; a.vy -= jj * ny * ta; b.vx += jj * nx * tb; b.vy += jj * ny * tb }
+      }
+    }
+    bs = bs.filter(b => !b.dead);
+  }
+  const high = bs.some(b => b.age > 1 && b.y - RS[b.l] < TOP && Math.abs(b.vy) < 40);
+  over = high ? over + dt : Math.max(0, over - dt);
+  if (over > 2) { alive = false; halt(); draw(); G.best(score); return G.overlay('Overflow', `Score ${score}`, start) }
+  pops = pops.filter(p => (p.l -= dt * 3) > 0);
+  draw();
+}
+function blob(x, y, l, a = 1) { const r = RS[l]; ctx.globalAlpha = a; G.dot(ctx, x, y, r, c[COLS[l]]); ctx.globalAlpha = a * .3; G.dot(ctx, x - r * .3, y - r * .3, r * .3, '#fff'); ctx.globalAlpha = a; G.dot(ctx, x - r * .25, y - r * .05, Math.max(1.5, r * .08), '#111'); G.dot(ctx, x + r * .25, y - r * .05, Math.max(1.5, r * .08), '#111'); ctx.globalAlpha = 1 }
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = over > 0 ? c.accent : c.line; ctx.globalAlpha = over > 0 ? .5 + .5 * Math.sin(performance.now() / 80) : 1; ctx.setLineDash([5, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, TOP); ctx.lineTo(W, TOP); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  bs.forEach(b => blob(b.x, b.y, b.l));
+  pops.forEach(p => { ctx.globalAlpha = p.l; ctx.strokeStyle = p.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + (1 - p.l) * 20, 0, 7); ctx.stroke() }); ctx.globalAlpha = 1;
+  if (alive) { const r = RS[cur], x = Math.max(r, Math.min(W - r, aimX)); ctx.strokeStyle = c.line; ctx.beginPath(); ctx.moveTo(x, TOP - 30); ctx.lineTo(x, H); ctx.stroke(); blob(x, TOP - 30 - (cool > 0 ? cool * 40 : 0), cur, cool > 0 ? .4 : 1) }
+  G.text(ctx, 'Next', W - 40, 18, 11, c.muted, 500); blob(W - 40, 44, nxt, .9);
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+let down = false;
+cv.addEventListener('pointerdown', e => { down = true; aimX = G.pos(e, cv, W, H).x });
+cv.addEventListener('pointermove', e => aimX = G.pos(e, cv, W, H).x);
+cv.addEventListener('pointerup', () => { if (down) { down = false; drop() } });
+addEventListener('keydown', e => { if (e.key == 'ArrowLeft') aimX -= 14; if (e.key == 'ArrowRight') aimX += 14; aimX = Math.max(0, Math.min(W, aimX)); if (e.key == ' ') { e.preventDefault(); drop() } });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Blob', "Two of the same size merge. Don't stack past the line.", start);
+</script>
+</body>
+</html>

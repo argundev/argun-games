@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hop · Argun Games</title>
+<meta name="description" content="Bounce higher, platform to platform. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Hop</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Drag / hold left or right side, or ← → to steer · edges wrap</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, R = 11, PW = 64, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c'), keys = G.keys();
+let p, plats, cam, topY, score, halt, steer = 0, ptr = null, alive = false, rings;
+function plat(y) { const r = Math.random(), lvl = -y / 1000; return { x: Math.random() * (W - PW), y, mv: lvl > 1 && r < .3 ? (Math.random() < .5 ? -1 : 1) * (40 + lvl * 15) : 0, br: lvl > 2 && r > .85 } }
+function reset() {
+  p = { x: W / 2, y: H - 80, vx: 0, vy: -650 }; cam = 0; score = 0; rings = []; G.score(0);
+  plats = [{ x: W / 2 - PW / 2, y: H - 40, mv: 0 }]; topY = H - 40;
+  while (topY > -H) { topY -= 60 + Math.random() * 40; plats.push(plat(topY)) }
+}
+function tick(dt) {
+  let s = 0; if (keys.arrowleft || keys.a) s = -1; if (keys.arrowright || keys.d) s = 1;
+  if (ptr != null) s = Math.max(-1, Math.min(1, (ptr - p.x) / 40));
+  p.vx += (s * 330 - p.vx) * Math.min(1, dt * 10);
+  p.x += p.vx * dt; if (p.x < -R) p.x = W + R; if (p.x > W + R) p.x = -R;
+  const py = p.y; p.vy += 1350 * dt; p.y += p.vy * dt;
+  for (const q of plats) {
+    if (q.mv) { q.x += q.mv * dt; if (q.x < 0 || q.x > W - PW) q.mv = -q.mv }
+    if (!q.gone && p.vy > 0 && py + R <= q.y + 2 && p.y + R >= q.y && p.x > q.x - 6 && p.x < q.x + PW + 6) {
+      p.vy = -650; p.y = q.y - R; rings.push({ x: p.x, y: q.y, l: 1 }); G.tone(440 + Math.min(600, score * 2), .06, 'sine', .07, 1.6);
+      if (q.br) q.gone = 1;
+    }
+  }
+  if (p.y - cam < H * .4) cam = p.y - H * .4;
+  const h = Math.max(score, Math.floor((H - 80 - p.y) / 10)); if (h > score) { score = h; G.set('score', score) }
+  while (topY > cam - 120) { topY -= 60 + Math.random() * (40 + Math.min(50, score / 40)); plats.push(plat(topY)) }
+  plats = plats.filter(q => q.y < cam + H + 40 && !(q.gone && q.y < cam + H));
+  rings = rings.filter(r => (r.l -= dt * 3) > 0);
+  if (p.y - cam > H + 40) return die();
+  draw();
+}
+function die() { alive = false; halt(); G.best(score); G.overlay('Fell!', `Height ${score}`, start) }
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = c.line; for (let y = (-cam % 80 + 80) % 80; y < H; y += 80) ctx.fillRect(0, y, W, 1);
+  G.text(ctx, score, W / 2, 90, 72, c.tile, 700);
+  ctx.save(); ctx.translate(0, -cam);
+  plats.forEach(q => { if (!q.gone) G.rr(ctx, q.x, q.y, PW, 8, 4, q.br ? c.muted : q.mv ? c.b : c.fg) });
+  rings.forEach(r => { ctx.globalAlpha = r.l; ctx.strokeStyle = c.g; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(r.x, r.y, 14 + (1 - r.l) * 24, 4 + (1 - r.l) * 4, 0, 0, 7); ctx.stroke() }); ctx.globalAlpha = 1;
+  const sq = Math.min(1.25, Math.max(.8, 1 - p.vy / 3000));
+  G.av(ctx, p.x, p.y, R * 1.15, { sx: 1 / sq, sy: sq, look: p.vy > 0 ? Math.PI / 2 : -Math.PI / 2, mood: p.vy < -300 ? 'mutlu' : null });
+  ctx.restore();
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => ptr = G.pos(e, cv, W, H).x);
+cv.addEventListener('pointermove', e => { if (ptr != null || e.pointerType == 'mouse') ptr = G.pos(e, cv, W, H).x });
+cv.addEventListener('pointerleave', () => ptr = null);
+addEventListener('pointerup', e => { if (e.pointerType != 'mouse') ptr = null });
+addEventListener('keydown', () => ptr = null);
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Hop', 'Blue platforms move. Grey ones break.', start);
+</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Type · Argun Games</title>
+<meta name="description" content="How fast can you type? One minute. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Type</b><small>Argun Games</small></div><div class="stats"><span>WPM<b id="score">0</b></span><span>Time<b id="time">60</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.ty{display:flex;flex-direction:column;justify-content:center;gap:18px;padding:22px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);min-height:220px}
+.words{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:clamp(18px,4.6vw,24px);font-weight:500;line-height:1.4;max-height:3.1em;overflow:hidden}
+.words span{color:var(--muted);transition:color .15s}
+.words span.cur{color:var(--fg);text-decoration:underline;text-decoration-color:var(--b);text-decoration-thickness:3px;text-underline-offset:6px}
+.words span.ok{color:var(--g)}
+.words span.no{color:var(--accent);text-decoration:line-through}
+#in{width:100%;height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-size:18px;outline:none}
+#in:focus{border-color:var(--fg)}
+#in.bad{border-color:var(--accent)}
+</style>
+<div class="board" style="--w:560px;--ar:1.6"><div class="ty"><div class="words" id="ws" data-notr></div><input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Start typing…"></div><div id="overlay" hidden></div></div>
+<p class="hint">Type each word and press space · the clock starts with your first key</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const BANK_EN = 'the and you that was for are with his they one have this from had not but what all were when can said there use each which she how their will other about out many then them these some her would make like him into time has look two more write see number way could people than first water been call who now find long down day did get come made may part over new sound take only little work know place year live back give most very after thing our just name good sentence man think say great where help through much before line right too mean old any same tell boy follow came want show also around form three small set put end does another well large must big even such because turn here why ask went men read need land different home move try kind hand picture again change off play spell air away animal house point page letter mother answer found study still learn should world high every near add food between own below country plant last school father keep tree never start city earth eye light thought head under story saw left few while along might close something seem next hard open example begin life always those both paper together got group often run important until children side feet car mile night walk white sea began grow took river four carry state once book hear stop without second later miss idea enough eat face watch far really almost let above girl sometimes mountain cut young talk soon list song being leave family'.split(' ');
+const BANK_TR = 've bir bu da ne o için ile çok ama gibi daha var yok ben sen biz siz onlar her şey zaman gün yıl iş ev yol el göz su yer insan çocuk kadın adam dünya hayat söz kitap okul şehir ülke yeni büyük küçük güzel iyi kötü uzun kısa sıcak soğuk açık kapalı hızlı yavaş önce sonra şimdi bugün yarın dün sabah akşam gece kalem masa kapı pencere araba yemek içmek gelmek gitmek yapmak görmek bilmek demek almak vermek bakmak sevmek istemek olmak çalışmak düşünmek okumak yazmak oynamak koşmak yürümek konuşmak dinlemek anlamak sormak cevap soru renk müzik oyun takım top kale sayı harf kelime cümle deniz dağ orman çiçek ağaç kuş kedi köpek balık elma ekmek çay kahve süt arkadaş aile anne baba kardeş öğretmen doktor'.split(' ');
+const BANK = (window.I18N && I18N.lang === 'tr') ? BANK_TR : BANK_EN;
+const ws = G.$('ws'), inp = G.$('in'), DUR = 60;
+let words, idx, ok, chars, t0, ti, on = false, done = false;
+function fill() { words = [...Array(80)].map(() => G.pick(BANK)); idx = 0; ok = 0; chars = 0; ws.innerHTML = words.map(w => `<span>${w}</span>`).join(''); ws.children[0].className = 'cur'; ws.scrollTop = 0 }
+function reset() { fill(); on = false; done = false; clearInterval(ti); inp.value = ''; inp.disabled = false; G.set('time', DUR); G.score(0); try { inp.focus() } catch (e) {} }
+function wpm() { const m = Math.max(1 / 60, (Date.now() - t0) / 60000); return Math.round(chars / 5 / m) }
+inp.addEventListener('input', () => {
+  if (done) return;
+  if (!on) { on = true; t0 = Date.now(); ti = setInterval(tickT, 200) }
+  const v = inp.value;
+  if (v.endsWith(' ')) {
+    const w = v.trim(); if (!w) { inp.value = ''; return }
+    const s = ws.children[idx], good = w == words[idx]; s.className = good ? 'ok' : 'no';
+    if (good) { ok++; chars += w.length + 1; G.tone(700, .03, 'triangle', .04) } else G.sfx('hit');
+    idx++; inp.value = '';
+    if (idx >= words.length - 10) { const more = [...Array(40)].map(() => G.pick(BANK)); words.push(...more); ws.insertAdjacentHTML('beforeend', more.map(x => `<span>${x}</span>`).join('')) }
+    const nx = ws.children[idx]; nx.className = 'cur'; if (nx.offsetTop - ws.offsetTop > nx.offsetHeight * 1.2) { [...ws.children].slice(0, idx).forEach(x => x.style.display = 'none') }
+    G.set('score', wpm());
+  } else inp.classList.toggle('bad', !words[idx].startsWith(v));
+});
+function tickT() { const l = Math.max(0, DUR - (Date.now() - t0) / 1000); G.set('time', Math.ceil(l)); if (l <= 0) finish() }
+function finish() { done = true; on = false; clearInterval(ti); inp.disabled = true; inp.blur(); const s = Math.round(chars / 5); G.set('score', s); G.best(s); G.overlay(`${s} WPM`, `${ok} correct of ${idx} words`, reset, 'Try again') }
+G.best(); fill(); G.overlay('Type', 'Sixty seconds. Mistakes do not count towards your speed.', () => { reset() });
+</script>
+</body>
+</html>

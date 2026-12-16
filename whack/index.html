@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Whack · Argun Games</title>
+<meta name="description" content="Tap the dots before they hide.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Whack</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Time<b id="time">30</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:420px"><div class="wh" id="g"></div><div id="overlay" hidden></div></div>
+<p class="hint">30 seconds · tap Argun as fast as you can</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g');
+document.body.insertAdjacentHTML('afterbegin', ARGUN_SPRITE());
+el.innerHTML = `<button class="hole" aria-label="hole"><i>${ARGUN_USE('saskin', 'agw')}</i></button>`.repeat(9);
+const face = (h, m) => h.querySelector('use').setAttribute('href', '#ag-' + m);
+const hs = [...el.children], DUR = 30000;
+let score = 0, end = 0, on = false, ti, sp;
+const left = () => Math.max(0, (end - Date.now()) / DUR);
+function spawn() {
+  if (!on) return;
+  const free = hs.filter(h => !h.classList.contains('up'));
+  if (free.length) {
+    const h = free[Math.random() * free.length | 0], l = left();
+    h.classList.remove('hit'); face(h, G.pick(['saskin', 'selam', 'dusunuyor'])); h.classList.add('up');
+    h._t = setTimeout(() => h.classList.remove('up'), 420 + 680 * l);
+  }
+  sp = setTimeout(spawn, 260 + Math.random() * (220 + 380 * left()));
+}
+function start() {
+  score = 0; G.score(0); on = true; end = Date.now() + DUR;
+  hs.forEach(h => h.className = 'hole');
+  ti = setInterval(() => { const s = Math.ceil(left() * DUR / 1000); G.$('time').textContent = s; if (!s) finish() }, 100);
+  spawn();
+}
+function finish() {
+  if (!on) return; on = false; clearInterval(ti); clearTimeout(sp);
+  hs.forEach(h => { clearTimeout(h._t); h.classList.remove('up') });
+  G.best(score);
+  setTimeout(() => G.overlay("Time's up", `${score} hits · tap to play again`, start), 300);
+}
+hs.forEach(h => h.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!on || !h.classList.contains('up') || h.classList.contains('hit')) return;
+  G.score(++score); face(h, 'mutlu'); h.classList.add('hit'); clearTimeout(h._t);
+  h._t = setTimeout(() => h.classList.remove('up', 'hit'), 180);
+}));
+G.best();
+G.overlay('Whack', 'Tap Argun as many times as you can in 30 seconds.', start);
+</script>
+</body>
+</html>

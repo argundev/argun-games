@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lanes · Argun Games</title>
+<meta name="description" content="Swap lanes, dodge the traffic. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Lanes</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Tap left / right side, swipe or ← → to switch lanes</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, L = 3, LW = W / L, CY = H - 90, CW = 44, CH = 70, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let lane, lx, cars, speed, next, off, score, halt, alive = false, tilt = 0;
+const laneX = i => LW * i + LW / 2;
+function reset() { lane = 1; lx = laneX(1); cars = []; speed = 260; next = .6; off = 0; score = 0; G.score(0) }
+function go(d) { if (!alive) return; const n = Math.max(0, Math.min(L - 1, lane + d)); if (n != lane) { lane = n; tilt = d; G.sfx('tap') } }
+function tick(dt) {
+  speed = Math.min(700, speed + dt * 8); off = (off + speed * dt) % 60;
+  lx += (laneX(lane) - lx) * Math.min(1, dt * 14); tilt *= Math.pow(.02, dt);
+  if ((next -= dt) <= 0) {
+    next = Math.max(.42, 1 - speed / 1200) + Math.random() * .35;
+    const free = G.rnd(L), n = Math.random() < .45 ? 2 : 1, ls = G.shuffle([0, 1, 2].filter(i => i != free)).slice(0, n);
+    ls.forEach(i => cars.push({ l: i, y: -CH - Math.random() * 30, v: .35 + Math.random() * .3, col: G.pick(['o', 'y', 'b', 'v', 'p', 'g']) }));
+  }
+  for (const k of cars) {
+    k.y += speed * (1 - k.v * .6) * dt;
+    if (!k.passed && k.y > CY + CH) { k.passed = 1; G.score(++score) }
+    if (Math.abs(laneX(k.l) - lx) < CW - 6 && k.y + CH - 6 > CY && k.y + 6 < CY + CH) return die();
+  }
+  cars = cars.filter(k => k.y < H + 20);
+  draw();
+}
+function die() { alive = false; halt(); draw(); G.best(score); G.vibe(50); G.overlay('Crash!', `You passed ${score} cars`, start) }
+function car(x, y, col, me) {
+  ctx.save(); ctx.translate(x, y + CH / 2); if (me) ctx.rotate(tilt * .12);
+  G.rr(ctx, -CW / 2, -CH / 2, CW, CH, 10, col);
+  G.rr(ctx, -CW / 2 + 6, me ? -CH / 2 + 12 : CH / 2 - 26, CW - 12, 14, 4, c.card);
+  ctx.restore();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = c.line; for (let i = 1; i < L; i++) for (let y = -60 + off; y < H; y += 60) ctx.fillRect(LW * i - 1.5, y, 3, 30);
+  cars.forEach(k => car(laneX(k.l), k.y, c[k.col]));
+  car(lx, CY, c.fg, true);
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); go(G.pos(e, cv, W, H).x < W / 2 ? -1 : 1) });
+G.dir(null, d => d == 'left' ? go(-1) : d == 'right' && go(1));
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Lanes', 'There is always one free lane.', start);
+</script>
+</body>
+</html>

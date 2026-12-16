@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Defend · Argun Games</title>
+<meta name="description" content="Stop the missiles before they land. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Defend</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:420px;--ar:.75"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Tap the sky to fire a blast · protect your three bases</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 480, GY = H - 34, TX = W / 2, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let bases, ms, shots, blasts, score, wave, toSpawn, t, halt, alive = false, ammo;
+function reset() { bases = [{ x: 55, alive: true }, { x: 125, alive: true }, { x: 235, alive: true }, { x: 305, alive: true }]; ms = []; shots = []; blasts = []; score = 0; wave = 0; G.score(0); nextWave() }
+function nextWave() { wave++; toSpawn = 6 + wave * 3; t = 1; ammo = toSpawn + 6 }
+function tick(dt) {
+  t -= dt;
+  if (toSpawn > 0 && t <= 0) {
+    t = Math.max(.35, 1.4 - wave * .1) * (.5 + Math.random());
+    const live = bases.filter(b => b.alive); if (live.length) { const tg = G.pick(live), x = Math.random() * W; ms.push({ x0: x, y0: 0, x, y: 0, tx: tg.x, ty: GY, v: 30 + wave * 7 + Math.random() * 20 }) }
+    toSpawn--;
+  }
+  for (const m of ms) { const dx = m.tx - m.x0, dy = m.ty - m.y0, d = Math.hypot(dx, dy); m.x += dx / d * m.v * dt; m.y += dy / d * m.v * dt; if (m.y >= GY) { m.dead = 1; blasts.push({ x: m.x, y: GY, r: 0, max: 26, l: 1, bad: 1 }); bases.forEach(b => { if (Math.abs(b.x - m.x) < 22) b.alive = false }); G.sfx('bad'); G.vibe(40) } }
+  for (const s of shots) { const dx = s.tx - TX, dy = s.ty - GY, d = Math.hypot(dx, dy); s.k += 520 * dt / d; if (s.k >= 1) { s.dead = 1; blasts.push({ x: s.tx, y: s.ty, r: 0, max: 34, l: 1 }) } }
+  for (const b of blasts) { b.r = b.max * Math.sin(Math.min(1, 1 - b.l + .001) * Math.PI); b.l -= dt * 1.1; if (!b.bad) for (const m of ms) if (!m.dead && Math.hypot(m.x - b.x, m.y - b.y) < b.r) { m.dead = 1; score += 10; G.score(score); G.sfx('pop'); blasts.push({ x: m.x, y: m.y, r: 0, max: 24, l: 1 }) } }
+  ms = ms.filter(m => !m.dead); shots = shots.filter(s => !s.dead); blasts = blasts.filter(b => b.l > 0);
+  if (!bases.some(b => b.alive)) { alive = false; halt(); draw(); G.best(score); return G.overlay('All bases lost', `Wave ${wave} · score ${score}`, start) }
+  if (!toSpawn && !ms.length && !blasts.length) { const bonus = bases.filter(b => b.alive).length * 25 + ammo * 2; score += bonus; G.score(score); G.sfx('win'); nextWave() }
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  G.text(ctx, 'Wave ' + wave, W / 2, 26, 13, c.muted, 600);
+  ms.forEach(m => { ctx.strokeStyle = c.accent; ctx.globalAlpha = .5; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(m.x0, m.y0); ctx.lineTo(m.x, m.y); ctx.stroke(); ctx.globalAlpha = 1; G.dot(ctx, m.x, m.y, 3, c.accent) });
+  shots.forEach(s => { const x = TX + (s.tx - TX) * s.k, y = GY + (s.ty - GY) * s.k; ctx.strokeStyle = c.b; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(TX, GY - 10); ctx.lineTo(x, y); ctx.stroke(); ctx.strokeStyle = c.muted; ctx.beginPath(); ctx.moveTo(s.tx - 4, s.ty - 4); ctx.lineTo(s.tx + 4, s.ty + 4); ctx.moveTo(s.tx + 4, s.ty - 4); ctx.lineTo(s.tx - 4, s.ty + 4); ctx.stroke() });
+  blasts.forEach(b => { ctx.globalAlpha = Math.min(1, b.l * 1.5) * .8; G.dot(ctx, b.x, b.y, b.r, b.bad ? c.accent : c.y); ctx.globalAlpha = 1 });
+  ctx.fillStyle = c.fg; ctx.fillRect(0, GY, W, 2);
+  bases.forEach(b => b.alive ? G.rr(ctx, b.x - 16, GY - 12, 32, 12, 4, c.g) : G.rr(ctx, b.x - 14, GY - 4, 28, 4, 2, c.muted));
+  ctx.fillStyle = c.fg; ctx.beginPath(); ctx.moveTo(TX - 16, GY); ctx.lineTo(TX, GY - 18); ctx.lineTo(TX + 16, GY); ctx.fill();
+  G.text(ctx, ammo, TX, GY + 16, 12, c.muted, 600);
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); if (!alive || ammo <= 0) return; const p = G.pos(e, cv, W, H); if (p.y > GY - 20) return; shots.push({ tx: p.x, ty: p.y, k: 0 }); ammo--; G.sfx('tap') });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Defend', 'Blasts chain: missiles caught in an explosion explode too.', start);
+</script>
+</body>
+</html>

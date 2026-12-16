@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Match · Argun Games</title>
+<meta name="description" content="Same shape as the last one? Yes or no. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Match</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Time<b id="time">45</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.mt{display:grid;place-items:center;aspect-ratio:1.3;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);perspective:600px}
+.crd{width:42%;aspect-ratio:.8;border-radius:22px;background:var(--tile);display:grid;place-items:center;animation:in2 .25s var(--ease)}
+.crd svg{width:58%}
+.crd.ok{box-shadow:0 0 0 4px var(--g)}
+.crd.no{box-shadow:0 0 0 4px var(--accent);animation:shake .3s}
+@keyframes in2{from{transform:translateX(60px) rotate(8deg);opacity:0}}
+.yn{display:flex;gap:10px}
+.yn .btn{padding:16px 32px;font-size:16px;font-weight:600}
+</style>
+<div class="board" style="--w:460px;--ar:1.3;--chrome:270px"><div class="mt" id="g"></div><div id="overlay" hidden></div></div>
+<div class="yn"><button class="btn" id="no">✕ No</button><button class="btn pri" id="yes">✓ Yes</button></div>
+<p class="hint">Does this card match the previous one? · ← no · → yes</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const SH = ['<circle cx="50" cy="50" r="40"/>', '<rect x="12" y="12" width="76" height="76" rx="12"/>', '<path d="M50 8 94 88H6z"/>', '<path d="M50 6 94 50 50 94 6 50z"/>', '<path d="M38 6h24v32h32v24H62v32H38V62H6V38h32z"/>', '<path d="M50 6l12 30 32 2-25 20 9 32-28-18-28 18 9-32L6 38l32-2z"/>'];
+const COL = ['o', 'b', 'g', 'v'], el = G.$('g'), DUR = 45000;
+let prev, cur, score, end, on = false, ti;
+function deal() { prev = cur; cur = prev != null && Math.random() < .45 ? prev : G.rnd(6); el.innerHTML = `<div class="crd" id="cd"><svg viewBox="0 0 100 100" fill="var(--${G.pick(COL)})">${SH[cur]}</svg></div>` }
+function ans(y) {
+  if (!on || prev == null) { if (on && prev == null) deal(); return }
+  const right = (cur == prev) == y; const cd = G.$('cd'); cd.classList.add(right ? 'ok' : 'no');
+  if (right) G.score(++score); else { end -= 3000; G.sfx('bad'); G.vibe(30) }
+  setTimeout(deal, right ? 120 : 300);
+}
+function start() { score = 0; G.score(0); prev = cur = null; on = true; end = Date.now() + DUR; deal(); setTimeout(() => { if (on) deal() }, 1200); ti = setInterval(() => { const l = Math.ceil((end - Date.now()) / 1000); G.set('time', Math.max(0, l)); if (l <= 0) { on = false; clearInterval(ti); G.best(score); G.overlay("Time's up", `Score ${score}`, start) } }, 100) }
+G.$('yes').onclick = () => ans(true); G.$('no').onclick = () => ans(false);
+addEventListener('keydown', e => { if (e.key == 'ArrowRight') ans(true); if (e.key == 'ArrowLeft') ans(false) });
+G.best(); G.overlay('Match', 'Ignore the colour — only the shape counts.', start);
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Four · Argun Games</title>
+<meta name="description" content="Drop discs, connect four. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Four</b><small>Argun Games</small></div><div class="stats"><span>You<b id="w">0</b></span><span>Draw<b id="d">0</b></span><span>CPU<b id="l">0</b></span></div></header>
+<main class="stage">
+<style>
+.c4{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(4px,1.2vw,8px);aspect-ratio:7/6;padding:clamp(8px,2vw,12px);background:var(--b);border-radius:var(--radius);touch-action:manipulation}
+.c4 .h{position:relative;border-radius:50%;background:var(--bg);overflow:visible}
+.c4 .h i{position:absolute;inset:0;border-radius:50%;background:var(--c);animation:drop var(--t) cubic-bezier(.5,0,.75,0) both, land .25s var(--t) var(--spring)}
+.c4 .h.win i{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--fg)}
+@keyframes drop{from{transform:translateY(var(--from))}}
+@keyframes land{40%{transform:scaleY(.85) translateY(6%)}}
+.cols{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr)}
+.cols button{border-radius:14px;transition:background .15s}
+.cols button:hover{background:color-mix(in srgb,#fff 12%,transparent)}
+</style>
+<div class="board" style="--w:520px;--ar:1.1667;--chrome:240px"><div class="c4" id="g"><div class="cols" id="cols"></div></div></div>
+<p class="hint" id="st">Your move · you are orange</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const C = 7, R = 6, el = G.$('g'), cols = G.$('cols'), st = G.$('st');
+let b, turn, done, first = 2, sc = { w: 0, d: 0, l: 0 };
+el.insertAdjacentHTML('afterbegin', '<div class="h"></div>'.repeat(C * R));
+cols.innerHTML = '<button></button>'.repeat(C);
+const holes = [...el.querySelectorAll('.h')];
+const row = (bb, c) => { for (let r = R - 1; r >= 0; r--) if (!bb[r * C + c]) return r; return -1 };
+function lines(bb, p) {
+  const out = [];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const cells = [0, 1, 2, 3].map(k => [r + dr * k, c + dc * k]);
+    if (cells.every(([a, d]) => a >= 0 && a < R && d >= 0 && d < C && bb[a * C + d] == p)) out.push(cells.map(([a, d]) => a * C + d));
+  }
+  return out;
+}
+function evalB(bb) {
+  let s = 0;
+  for (let r = 0; r < R; r++) s += (bb[r * C + 3] == 2 ? 3 : bb[r * C + 3] == 1 ? -3 : 0);
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    let a = 0, h = 0, e = 0;
+    for (let k = 0; k < 4; k++) { const rr = r + dr * k, cc = c + dc * k; if (rr < 0 || rr >= R || cc < 0 || cc >= C) { a = -1; break } const v = bb[rr * C + cc]; v == 2 ? a++ : v == 1 ? h++ : e++ }
+    if (a < 0) continue;
+    if (!h) s += [0, 1, 5, 40, 1e5][a]; if (!a) s -= [0, 1, 6, 50, 1e5][h];
+  }
+  return s;
+}
+const order = [3, 2, 4, 1, 5, 0, 6];
+function nega(bb, d, al, be, p) {
+  const other = 3 - p;
+  if (lines(bb, other).length) return -1e6 - d;
+  if (bb.every(Boolean)) return 0;
+  if (!d) return (p == 2 ? 1 : -1) * evalB(bb);
+  let best = -Infinity;
+  for (const c of order) { const r = row(bb, c); if (r < 0) continue; bb[r * C + c] = p; const v = -nega(bb, d - 1, -be, -al, other); bb[r * C + c] = 0; if (v > best) best = v; if (v > al) al = v; if (al >= be) break }
+  return best;
+}
+function ai() {
+  let best = -Infinity, pick = 3;
+  for (const c of order) { const r = row(b, c); if (r < 0) continue; b[r * C + c] = 2; const v = -nega(b, 4, -Infinity, Infinity, 1) + (Math.random() - .5) * 4; b[r * C + c] = 0; if (v > best) { best = v; pick = c } }
+  play(pick, 2);
+}
+function play(c, p) {
+  const r = row(b, c); if (r < 0) return false;
+  b[r * C + c] = p;
+  const h = holes[r * C + c]; h.innerHTML = `<i style="--c:var(--${p == 1 ? 'o' : 'y'});--from:-${(r + 1) * 115}%;--t:${.12 + r * .05}s"></i>`;
+  setTimeout(() => G.tone(300 + r * 40, .07, 'triangle', .08), (.12 + r * .05) * 1000);
+  const w = lines(b, p);
+  if (w.length) return end(p, w);
+  if (b.every(Boolean)) return end(0, []);
+  turn = 3 - p; st.textContent = turn == 1 ? 'Your move · you are orange' : 'CPU is thinking…';
+  if (turn == 2) setTimeout(ai, 450);
+  return true;
+}
+function end(p, w) {
+  done = true; w.flat().forEach(i => setTimeout(() => holes[i].classList.add('win'), 300));
+  const k = p == 1 ? 'w' : p == 2 ? 'l' : 'd'; G.set(k, ++sc[k]); setTimeout(() => G.sfx(p == 1 ? 'win' : 'over'), 300);
+  st.textContent = (p == 1 ? 'You win!' : p == 2 ? 'CPU wins.' : 'Draw.') + ' Tap the board to play again';
+}
+function reset() { b = Array(C * R).fill(0); holes.forEach(h => { h.innerHTML = ''; h.className = 'h' }); done = false; first = 3 - first; turn = first; st.textContent = turn == 1 ? 'Your move · you are orange' : 'CPU is thinking…'; if (turn == 2) setTimeout(ai, 500) }
+cols.onclick = e => { if (done) return reset(); const bt = e.target.closest('button'); if (!bt || turn != 1) return; play([...cols.children].indexOf(bt), 1) };
+addEventListener('keydown', e => { const i = '1234567'.indexOf(e.key); if (i >= 0 && !done && turn == 1) play(i, 1) });
+reset();
+</script>
+</body>
+</html>

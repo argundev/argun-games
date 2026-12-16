@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Count · Argun Games</title>
+<meta name="description" content="Count the dots before they vanish. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Count</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Lives<b id="lives">3</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.ct{position:relative;aspect-ratio:1.2;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.ct i{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2);border-radius:50%;background:var(--c);animation:pop .2s var(--spring)}
+.ct .q{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(40px,12vw,64px);font-weight:700;color:var(--tile)}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(100%,460px)}
+.opts button{height:60px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-family:var(--mono);font-size:24px;font-weight:600;transition:transform .15s var(--spring),background .2s}
+.opts button:active{transform:scale(.92)}
+.opts button.ok{background:var(--g);color:#fff;border-color:var(--g)}
+.opts button.no{background:var(--accent);color:#fff;border-color:var(--accent)}
+</style>
+<div class="board" style="--w:520px;--ar:1.2;--chrome:290px"><div class="ct" id="g"><div class="q">?</div></div><div id="overlay" hidden></div></div>
+<div class="opts" id="op"></div>
+<p class="hint">Dots flash for a moment — how many were there? · keys 1–4</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), op = G.$('op'), K = ['o', 'b', 'g', 'v', 'p'];
+let n, score, lives, accept = false;
+async function round() {
+  accept = false; op.innerHTML = '<button></button>'.repeat(4);
+  n = 3 + G.rnd(4 + Math.min(10, score));
+  const pts = []; while (pts.length < n) { const p = { x: 8 + Math.random() * 84, y: 10 + Math.random() * 80 }; if (pts.every(q => Math.hypot(q.x - p.x, (q.y - p.y) * .83) > 9)) pts.push(p) }
+  await G.sleep(350);
+  el.innerHTML = pts.map(p => `<i style="left:${p.x}%;top:${p.y}%;--s:${16 + G.rnd(10)}px;--c:var(--${score > 6 ? G.pick(K) : 'b'})"></i>`).join('');
+  await G.sleep(Math.max(450, 1300 - score * 60));
+  el.innerHTML = '<div class="q">?</div>';
+  const set = new Set([n]); while (set.size < 4) { const d = n + (G.rnd(2) ? 1 : -1) * (1 + G.rnd(3)); if (d > 0) set.add(d) }
+  op.innerHTML = [...set].sort((a, b) => a - b).map(v => `<button>${v}</button>`).join(''); accept = true;
+}
+function pick(b) {
+  if (!accept) return; accept = false; const v = +b.textContent;
+  if (v == n) { b.className = 'ok'; G.score(++score); setTimeout(round, 500) }
+  else { b.className = 'no'; [...op.children].find(x => +x.textContent == n).className = 'ok'; lives--; G.set('lives', lives); G.sfx('bad'); G.vibe(30); if (lives <= 0) { G.best(score); return setTimeout(() => G.overlay('Out of lives', `Score ${score}`, start), 700) } setTimeout(round, 900) }
+}
+op.onclick = e => { const b = e.target.closest('button'); if (b) pick(b) };
+addEventListener('keydown', e => { const i = '1234'.indexOf(e.key); if (i >= 0 && op.children[i]) pick(op.children[i]) });
+function start() { score = 0; lives = 3; G.score(0); G.set('lives', 3); round() }
+op.innerHTML = '<button></button>'.repeat(4); G.best(); G.overlay('Count', 'The more you get right, the faster they flash.', start);
+</script>
+</body>
+</html>

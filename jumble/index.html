@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jumble · Argun Games</title>
+<meta name="description" content="Unscramble the word before time runs out. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Jumble</b><small>Argun Games</small></div><div class="stats"><span>Words<b id="score">0</b></span><span>Time<b id="time">60</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.jb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;aspect-ratio:1.3;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.tiles{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:56px}
+.tiles button{width:clamp(40px,11vw,52px);height:clamp(48px,13vw,58px);border-radius:12px;background:var(--fg);color:var(--bg);font-size:clamp(20px,6vw,26px);font-weight:700;text-transform:uppercase;transition:transform .2s var(--spring),opacity .2s;animation:pop .3s var(--spring) both}
+.tiles button.used{opacity:.12;pointer-events:none}
+.ansr button{background:var(--tile);color:var(--fg);animation:pop .25s var(--spring)}
+.ansr span{width:clamp(40px,11vw,52px);height:clamp(48px,13vw,58px);border-radius:12px;border:2px dashed var(--line)}
+.ansr.ok button{background:var(--g);color:#fff}
+.ansr.no{animation:shake .35s}
+.tbar{width:100%;height:5px;border-radius:3px;background:var(--tile);overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--y);transform-origin:left}
+</style>
+<div class="board" style="--w:480px;--ar:1.3;--chrome:260px"><div class="jb"><div class="tbar"><i id="tb"></i></div><div class="tiles ansr" id="ans" data-notr></div><div class="tiles" id="pool" data-notr></div></div><div id="overlay" hidden></div></div>
+<div class="row"><button class="btn" id="clr">Clear</button><button class="btn" id="skip">Skip (−5s)</button></div>
+<p class="hint">Tap letters to spell the word · or just type it</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const WORDS_EN = 'planet garden pencil rocket silver winter summer castle dragon forest island jungle market orange purple yellow butter cookie dinner breeze candle mirror window button bottle jacket pocket rabbit monkey turtle parrot spider guitar violin camera puzzle wizard knight bridge harbor engine tunnel ladder hammer anchor basket blanket cactus pepper tomato potato banana cherry lemon mango melon grape peach music dance light night ocean river cloud storm stone flame smile dream heart earth plant chair table house bread honey sugar beach shell coral'.split(' ');
+const TRL = (window.I18N && I18N.lang === 'tr'), LOW = c => c.toLocaleLowerCase(TRL ? 'tr' : 'en');
+const WORDS_TR = 'gezegen bahçe kalem roket gümüş kale ejderha orman pazar portakal sarı tereyağı kurabiye akşam ayna pencere düğme şişe ceket tavşan maymun papağan örümcek gitar keman kamera bulmaca büyücü şövalye köprü liman motor tünel merdiven çekiç sepet battaniye kaktüs biber domates patates kiraz limon mango kavun üzüm şeftali müzik ışık gece okyanus nehir bulut fırtına alev gülüş rüya kalp dünya bitki sandalye masa ekmek şeker plaj deniz mercan yıldız yağmur rüzgar yaprak çiçek kitap okul şehir araba oyun takım kelime renk'.split(' ');
+const WORDS = (TRL ? WORDS_TR : WORDS_EN).filter(w => w.length >= 4);
+const pool = G.$('pool'), ans = G.$('ans'), DUR = 60;
+let w, picks, score, left, halt, on = false, used;
+const scr = s => { let r; do r = G.shuffle([...s]).join(''); while (r == s); return r };
+function next() {
+  do w = G.pick(WORDS); while (used.has(w)); used.add(w);
+  const letters = scr(w); picks = [];
+  pool.innerHTML = [...letters].map((l, i) => `<button data-i="${i}" style="animation-delay:${i * 40}ms">${l}</button>`).join(''); paint();
+}
+function paint() { ans.className = 'tiles ansr'; ans.innerHTML = picks.map((i, k) => `<button data-k="${k}">${pool.children[i].textContent}</button>`).join('') + '<span></span>'.repeat(w.length - picks.length); [...pool.children].forEach((b, i) => b.classList.toggle('used', picks.includes(i))) }
+function add(i) {
+  if (!on || picks.includes(i) || picks.length >= w.length) return; picks.push(i); G.sfx('tap'); paint();
+  if (picks.length == w.length) { const s = picks.map(i => pool.children[i].textContent).join(''); if (s == w || (s != w && WORDS.includes(s))) { ans.classList.add('ok'); G.score(++score); left = Math.min(DUR, left + 4); setTimeout(() => on && next(), 450) } else { ans.classList.add('no'); G.sfx('bad'); setTimeout(() => { picks = []; paint() }, 400) } }
+}
+function tick(dt) { left -= dt; G.set('time', Math.max(0, Math.ceil(left))); G.$('tb').style.transform = `scaleX(${Math.max(0, left / DUR)})`; if (left <= 0) { on = false; halt(); G.best(score); G.overlay("Time's up", `You solved ${score} · last word: “${w}”`, start) } }
+function start() { score = 0; left = DUR; used = new Set(); G.score(0); on = true; next(); halt = G.loop(tick) }
+pool.onclick = e => { const b = e.target.closest('button'); if (b) add(+b.dataset.i) };
+ans.onclick = e => { const b = e.target.closest('button'); if (b && on) { picks.splice(+b.dataset.k, 1); paint() } };
+G.$('clr').onclick = () => { picks = []; paint() };
+G.$('skip').onclick = () => { if (on) { left -= 5; next() } };
+addEventListener('keydown', e => {
+  if (!on) return;
+  if (e.key == 'Backspace') { picks.pop(); return paint() }
+  if (!/^[a-zçğıöşüi̇]$/i.test(e.key)) return; const l = LOW(e.key);
+  const i = [...pool.children].findIndex((b, k) => b.textContent == l && !picks.includes(k)); if (i >= 0) add(i);
+});
+used = new Set(); w = 'jumble'; pool.innerHTML = [...'jumble'].map(l => `<button>${l}</button>`).join(''); picks = []; paint();
+G.best(); G.overlay('Jumble', 'Every solved word adds 4 seconds.', start);
+</script>
+</body>
+</html>

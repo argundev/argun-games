@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Imprint · Argun Games</title>
+<meta name="description" content="Who is behind Argun Games.">
+<meta name="theme-color" content="#FBEDE0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151312" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../../assets/legal.css?v=20261216d">
+<script src="../../assets/i18n.js?v=20261216d"></script>
+<script src="../../assets/argun.js?v=20261216d"></script>
+</head>
+<body>
+<main class="doc">
+<header class="top"><a class="brand" href="../../" id="brand">Argun <em>Games</em></a><span id="ls"></span></header>
+<article data-lang="en" data-notr>
+<h1>Imprint</h1>
+<p class="upd">Who is behind this website</p>
+<div class="scroll"><table>
+<tr><th>Publication</th><td>Argun Games (part of argun.dev)</td></tr>
+<tr><th>Address</th><td><a href="https://games.argun.dev">games.argun.dev</a></td></tr>
+<tr><th>Type</th><td>Non-periodical, personal website offering free browser games</td></tr>
+<tr><th>Owner and responsible</th><td>argun.dev</td></tr>
+<tr><th>Mascot</th><td>Argun, the curious host of argun.dev</td></tr>
+<tr><th>Contact</th><td><a href="mailto:hello@argun.dev">hello@argun.dev</a></td></tr>
+<tr><th>Other sites</th><td><a href="https://argun.dev">argun.dev</a> · <a href="https://decoded.argun.dev">decoded.argun.dev</a> · <a href="https://tools.argun.dev">tools.argun.dev</a></td></tr>
+<tr><th>Hosting</th><td>Self-hosted server, delivered via Cloudflare, Inc.</td></tr>
+</table></div>
+<p>Games, graphics, texts and the Argun character belong to argun.dev unless stated otherwise. Fonts: Bricolage Grotesque, Geist and Geist Mono (SIL Open Font License 1.1). For complaints about content or rights, write to <a href="mailto:hello@argun.dev">hello@argun.dev</a> and we will answer quickly.</p>
+</article>
+<article data-lang="tr" data-notr hidden>
+<h1>Künye</h1>
+<p class="upd">Bu sitenin arkasında kim var?</p>
+<div class="scroll"><table>
+<tr><th>Yayın adı</th><td>Argun Games (argun.dev)</td></tr>
+<tr><th>Adres</th><td><a href="https://games.argun.dev">games.argun.dev</a></td></tr>
+<tr><th>Yayın türü</th><td>Süreli olmayan, ücretsiz tarayıcı oyunları sunan kişisel internet yayını</td></tr>
+<tr><th>Sahibi ve sorumlusu</th><td>argun.dev</td></tr>
+<tr><th>Maskot</th><td>Argun, argun.dev’in meraklı ev sahibi</td></tr>
+<tr><th>İletişim</th><td><a href="mailto:hello@argun.dev">hello@argun.dev</a></td></tr>
+<tr><th>Diğer siteler</th><td><a href="https://argun.dev">argun.dev</a> · <a href="https://decoded.argun.dev">decoded.argun.dev</a> · <a href="https://tools.argun.dev">tools.argun.dev</a></td></tr>
+<tr><th>Barındırma</th><td>Kendi sunucumuz, Cloudflare, Inc. üzerinden sunulur</td></tr>
+</table></div>
+<p>Oyunlar, grafikler, metinler ve Argun karakteri aksi belirtilmedikçe argun.dev’e aittir. Fontlar: Bricolage Grotesque, Geist ve Geist Mono (SIL Open Font License 1.1). İçerik ya da haklarla ilgili şikâyet ve talepler için <a href="mailto:hello@argun.dev">hello@argun.dev</a> adresine yaz, kısa sürede yanıtlarız.</p>
+</article>
+<footer><span>© 2026 argun.dev · <a href="https://argun.dev">argun.dev</a></span><span data-lang="en"><a href="../privacy/">Privacy Policy</a> · <a href="../terms/">Terms of Service</a> · <a href="../imprint/">Imprint</a> · <a href="mailto:hello@argun.dev">hello@argun.dev</a></span><span data-lang="tr" hidden><a href="../privacy/">Gizlilik</a> · <a href="../terms/">Kullanım Koşulları</a> · <a href="../imprint/">Künye</a> · <a href="mailto:hello@argun.dev">hello@argun.dev</a></span></footer>
+</main>
+<script>
+(() => {
+  const tr = I18N.lang === 'tr';
+  document.querySelectorAll('[data-lang]').forEach(e => e.hidden = e.dataset.lang !== I18N.lang);
+  if (tr) document.title = 'Künye' + ' · Argun Games';
+  document.getElementById('brand').insertAdjacentHTML('afterbegin', PAD_ICON);
+  document.getElementById('ls').append(I18N.switcher());
+  if (location.protocol === 'file:') document.querySelectorAll('a[href$="/"]').forEach(a => { if (!/^https?:|^mailto:/.test(a.getAttribute('href'))) a.href = a.getAttribute('href') + 'index.html' });
+})();
+</script>
+</body>
+</html>

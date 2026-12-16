@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Checkers · Argun Games</title>
+<meta name="description" content="Jump and crown your way past the CPU. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Checkers</b><small>Argun Games</small></div><div class="stats"><span>You<b id="you">12</b></span><span>CPU<b id="cpu">12</b></span></div></header>
+<main class="stage">
+<style>
+.ck{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line)}
+.ck button{position:relative;background:var(--card)}
+.ck button.d{background:color-mix(in srgb,var(--fg) 14%,var(--card))}
+.ck button.mv::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--g);opacity:.7}
+.ck button.lst{box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--y) 70%,transparent)}
+.ck i{position:absolute;inset:12%;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:clamp(12px,3.6vw,20px);transition:transform .2s var(--spring);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
+.ck i.p1{background:var(--fg);color:var(--bg)}
+.ck i.p2{background:var(--accent);color:#fff}
+.ck i.sel{transform:scale(1.12);box-shadow:0 0 0 3px var(--g)}
+</style>
+<div class="board" style="--w:480px;--chrome:230px"><div class="ck" id="g"></div><div id="overlay" hidden></div></div>
+<p class="hint" id="st">You are dark · captures are mandatory · tap a piece, then a green dot</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), st = G.$('st');
+let b, turn, sel = -1, part = null, busy, last = [];
+// b[i]: 0 empty, 1 you, 2 cpu, 3 you king, 4 cpu king
+const own = (v, p) => v && (v == p || v == p + 2), king = v => v > 2, rc = i => [i >> 3, i & 7], ix = (r, c) => r * 8 + c, inb = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+function seqs(bb, i, p, captured = []) {
+  const v = bb[i], [r, c] = rc(i), dirs = king(v) ? [-1, 1] : [p == 1 ? -1 : 1], out = [];
+  for (const dr of dirs) for (const dc of [-1, 1]) {
+    const mr = r + dr, mc = c + dc, lr = r + 2 * dr, lc = c + 2 * dc;
+    if (inb(lr, lc) && bb[ix(mr, mc)] && !own(bb[ix(mr, mc)], p) && !captured.includes(ix(mr, mc)) && !bb[ix(lr, lc)]) {
+      const nb = bb.slice(), L = ix(lr, lc); nb[L] = v; nb[i] = 0;
+      const crowned = !king(v) && (lr == 0 || lr == 7);
+      const more = crowned ? [] : seqs(nb, L, p, [...captured, ix(mr, mc)]);
+      if (more.length) more.forEach(m => out.push({ path: [i, ...m.path], caps: [ix(mr, mc), ...m.caps] }));
+      else out.push({ path: [i, L], caps: [ix(mr, mc)] });
+    }
+  }
+  return out;
+}
+function legal(bb, p) {
+  let caps = [], plain = [];
+  bb.forEach((v, i) => { if (!own(v, p)) return; caps.push(...seqs(bb, i, p)); const [r, c] = rc(i); (king(v) ? [-1, 1] : [p == 1 ? -1 : 1]).forEach(dr => [-1, 1].forEach(dc => { const R = r + dr, C = c + dc; if (inb(R, C) && !bb[ix(R, C)]) plain.push({ path: [i, ix(R, C)], caps: [] }) })) });
+  return caps.length ? caps : plain;
+}
+function apply(bb, m) { const nb = bb.slice(), v = nb[m.path[0]]; nb[m.path[0]] = 0; m.caps.forEach(x => nb[x] = 0); const L = m.path[m.path.length - 1]; nb[L] = v; const [r] = rc(L); if (v == 1 && r == 0) nb[L] = 3; if (v == 2 && r == 7) nb[L] = 4; return nb }
+function render() {
+  const avail = turn == 1 && !busy ? (part ? part.moves : legal(b, 1)) : [];
+  const step = part ? part.k : 0, from = part ? part.at : sel;
+  const dots = new Set(from >= 0 ? avail.filter(m => m.path[step] == from).map(m => m.path[step + 1]) : []);
+  el.innerHTML = b.map((v, i) => { const [r, c] = rc(i); return `<button class="${(r + c) % 2 ? 'd' : ''}${dots.has(i) ? ' mv' : ''}${last.includes(i) ? ' lst' : ''}" data-i="${i}">${v ? `<i class="p${v % 2 ? 1 : 2}${i == from ? ' sel' : ''}">${king(v) ? '♛' : ''}</i>` : ''}</button>` }).join('');
+  G.set('you', b.filter(v => own(v, 1)).length); G.set('cpu', b.filter(v => own(v, 2)).length);
+}
+function end(w) { busy = true; render(); G.overlay(w ? 'You win!' : 'CPU wins', w ? 'The board is yours.' : 'Better luck next time.', reset) }
+function afterPlayer() {
+  sel = -1; part = null; turn = 2; busy = true; render(); st.textContent = 'CPU is thinking…';
+  setTimeout(() => {
+    const ms = legal(b, 2); if (!ms.length) return end(true);
+    const score = m => { const nb = apply(b, m); const opp = legal(nb, 1); const danger = opp.some(o => o.caps.length) ? Math.max(...opp.map(o => o.caps.length)) : 0; let s = m.caps.length * 10 - danger * 8; if (nb[m.path[m.path.length - 1]] == 4 && b[m.path[0]] == 2) s += 6; s += rc(m.path[m.path.length - 1])[0] * .3; return s + Math.random() };
+    const m = ms.reduce((a, x) => score(x) > score(a) ? x : a);
+    b = apply(b, m); last = m.path; G.tone(m.caps.length ? 320 : 420, .06, 'triangle', .08);
+    turn = 1; busy = false; const mine = legal(b, 1);
+    if (!mine.length) return end(false);
+    st.textContent = mine[0].caps.length ? 'You must capture' : 'Your move'; render();
+  }, 550);
+}
+el.onclick = e => {
+  const t = e.target.closest('button'); if (!t || turn != 1 || busy) return; const i = +t.dataset.i;
+  const all = part ? part.moves : legal(b, 1), k = part ? part.k : 0, from = part ? part.at : sel;
+  if (!part && own(b[i], 1)) { if (all.some(m => m.path[0] == i)) { sel = i; G.sfx('tap') } else { G.sfx('bad'); st.textContent = all[0] && all[0].caps.length ? 'A capture is available — you must take it' : 'That piece cannot move' } return render() }
+  if (from < 0) return;
+  const ok = all.filter(m => m.path[k] == from && m.path[k + 1] == i); if (!ok.length) return;
+  const v = b[from]; b[from] = 0; b[i] = v; if (ok[0].caps.length) b[ok[0].caps[k]] = 0; last = [from, i];
+  const [r] = rc(i); if (v == 1 && r == 0) b[i] = 3;
+  G.tone(ok[0].caps.length ? 600 : 500, .06, 'triangle', .08);
+  const rest = ok.filter(m => m.path.length > k + 2);
+  if (rest.length) { part = { moves: rest, k: k + 1, at: i }; st.textContent = 'Keep jumping!'; return render() }
+  if (!b.some(x => own(x, 2))) return end(true);
+  afterPlayer();
+};
+function reset() { b = Array(64).fill(0); for (let i = 0; i < 64; i++) { const [r, c] = rc(i); if ((r + c) % 2) { if (r < 3) b[i] = 2; if (r > 4) b[i] = 1 } } turn = 1; sel = -1; part = null; busy = false; last = []; st.textContent = 'You are dark · captures are mandatory'; render() }
+reset();
+</script>
+</body>
+</html>

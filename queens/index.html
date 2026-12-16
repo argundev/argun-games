@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Queens · Argun Games</title>
+<meta name="description" content="Place queens so none can attack another. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Queens</b><small>Argun Games</small></div><div class="stats"><span>Board<b id="lvl">5</b></span><span>Placed<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.qn .c{border:0;border-radius:6px;font-size:clamp(18px,6vw,30px)}
+.qn .c.dk{background:var(--tile)}
+.qn .c.att{background:color-mix(in srgb,var(--accent) 10%,var(--card))}
+.qn .c.dk.att{background:color-mix(in srgb,var(--accent) 14%,var(--tile))}
+.qn .c.q{color:var(--v)}
+.qn .c.bad{color:#fff;background:var(--accent);animation:shake .3s}
+.qn.win .c.q{background:var(--v);color:#fff;animation:pop .4s var(--spring)}
+</style>
+<div class="board" style="--w:460px;--chrome:240px"><div class="cells panel qn" id="g" style="--gap:3px;padding:8px"></div><div id="overlay" hidden></div></div>
+<p class="hint">Place one queen per row and column · no two on the same diagonal</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g');
+let n = +G.store.get('ag-queens-n') || 5, qs;
+const hits = (a, b) => { const ax = a % n, ay = a / n | 0, bx = b % n, by = b / n | 0; return ax == bx || ay == by || Math.abs(ax - bx) == Math.abs(ay - by) };
+function render() {
+  el.style.setProperty('--n', n); el.classList.remove('win');
+  const att = new Set(); qs.forEach(q => { for (let i = 0; i < n * n; i++) if (i != q && hits(q, i)) att.add(i) });
+  const bad = new Set(qs.filter(q => qs.some(o => o != q && hits(q, o))));
+  el.innerHTML = [...Array(n * n)].map((_, i) => { const x = i % n, y = i / n | 0, q = qs.includes(i); return `<button class="c${(x + y) % 2 ? ' dk' : ''}${q ? ' q' : att.has(i) ? ' att' : ''}${bad.has(i) ? ' bad' : ''}" data-i="${i}">${q ? '♛' : ''}</button>` }).join('');
+  G.score(qs.length); G.set('lvl', n);
+  if (qs.length == n && !bad.size) { el.classList.add('win'); G.best(n); const was = n; if (n < 10) { n++; G.store.set('ag-queens-n', n) } setTimeout(() => G.overlay('Peaceful!', `${was} queens placed`, () => { qs = []; render() }, n > was ? `Next: ${n} queens` : 'Play again'), 600) }
+}
+el.onclick = e => { const b = e.target.closest('.c'); if (!b) return; const i = +b.dataset.i, k = qs.indexOf(i); if (k >= 0) qs.splice(k, 1); else qs.push(i); G.sfx('tap'); render() };
+qs = []; G.best(); render();
+</script>
+</body>
+</html>

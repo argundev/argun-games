@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Puck · Argun Games</title>
+<meta name="description" content="Air hockey against the CPU. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Puck</b><small>Argun Games</small></div><div class="stats"><span>You<b id="you">0</b></span><span>CPU<b id="cpu">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Drag your mallet in the bottom half · first to 5</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, PR = 14, MR = 26, GW = 120, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let pk, me, ai, ps, cs, halt, alive = false, target, pause = 0, flash = 0;
+function serve(toMe) { pk = { x: W / 2, y: H / 2 + (toMe ? 40 : -40), vx: 0, vy: 0 }; pause = .6 }
+function reset() { me = { x: W / 2, y: H - 80, vx: 0, vy: 0 }; ai = { x: W / 2, y: 80, vx: 0, vy: 0 }; target = { x: me.x, y: me.y }; ps = cs = 0; G.set('you', 0); G.set('cpu', 0); serve(true) }
+function hitM(m) {
+  const dx = pk.x - m.x, dy = pk.y - m.y, d = Math.hypot(dx, dy);
+  if (d < PR + MR && d > 0) {
+    const nx = dx / d, ny = dy / d; pk.x = m.x + nx * (PR + MR); pk.y = m.y + ny * (PR + MR);
+    const rv = (pk.vx - m.vx) * nx + (pk.vy - m.vy) * ny;
+    if (rv < 0) { pk.vx -= 1.9 * rv * nx; pk.vy -= 1.9 * rv * ny }
+    const sp = Math.hypot(pk.vx, pk.vy); if (sp > 1100) { pk.vx *= 1100 / sp; pk.vy *= 1100 / sp }
+    G.tone(320, .04, 'triangle', .07);
+  }
+}
+function move(m, tx, ty, maxV, dt, minY, maxY) {
+  tx = Math.max(MR, Math.min(W - MR, tx)); ty = Math.max(minY, Math.min(maxY, ty));
+  let dx = tx - m.x, dy = ty - m.y; const d = Math.hypot(dx, dy), step = maxV * dt;
+  if (d > step) { dx = dx / d * step; dy = dy / d * step }
+  m.vx = dx / dt; m.vy = dy / dt; m.x += dx; m.y += dy;
+}
+function tick(dt) {
+  flash = Math.max(0, flash - dt * 2);
+  move(me, target.x, target.y, 1600, dt, H / 2 + MR, H - MR);
+  const def = pk.y > H / 2 || pk.vy > 120;
+  const tx = def ? W / 2 + (pk.x - W / 2) * .5 : pk.x, ty = def ? 70 : pk.y - 18;
+  move(ai, tx, ty, 360 + Math.min(240, (ps + cs) * 30), dt, MR, H / 2 - MR);
+  if (pause > 0) { pause -= dt; return draw() }
+  const steps = 4;
+  for (let s = 0; s < steps; s++) {
+    const d = dt / steps; pk.x += pk.vx * d; pk.y += pk.vy * d;
+    if (pk.x < PR) { pk.x = PR; pk.vx = Math.abs(pk.vx) * .9 } if (pk.x > W - PR) { pk.x = W - PR; pk.vx = -Math.abs(pk.vx) * .9 }
+    const inGoal = Math.abs(pk.x - W / 2) < GW / 2;
+    if (pk.y < PR && !inGoal) { pk.y = PR; pk.vy = Math.abs(pk.vy) * .9 }
+    if (pk.y > H - PR && !inGoal) { pk.y = H - PR; pk.vy = -Math.abs(pk.vy) * .9 }
+    hitM(me); hitM(ai);
+  }
+  const f = Math.pow(.6, dt); pk.vx *= f; pk.vy *= f;
+  if (pk.y < -PR) { ps++; G.set('you', ps); G.sfx('score'); flash = 1; serve(false) }
+  if (pk.y > H + PR) { cs++; G.set('cpu', cs); G.sfx('bad'); flash = 1; serve(true) }
+  if (ps == 5 || cs == 5) { alive = false; halt(); draw(); return G.overlay(ps == 5 ? 'You win!' : 'CPU wins', `${ps} : ${cs}`, start) }
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  if (flash) { ctx.globalAlpha = flash * .12; ctx.fillStyle = c.accent; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1 }
+  ctx.strokeStyle = c.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke(); ctx.beginPath(); ctx.arc(W / 2, H / 2, 50, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, 0, 70, 0, Math.PI); ctx.stroke(); ctx.beginPath(); ctx.arc(W / 2, H, 70, Math.PI, 0); ctx.stroke();
+  G.rr(ctx, W / 2 - GW / 2, -4, GW, 8, 4, c.fg); G.rr(ctx, W / 2 - GW / 2, H - 4, GW, 8, 4, c.fg);
+  G.text(ctx, cs, 24, H / 2 - 24, 22, c.muted, 700); G.text(ctx, ps, 24, H / 2 + 26, 22, c.muted, 700);
+  G.dot(ctx, pk.x, pk.y, PR, c.fg);
+  [[ai, c.o], [me, c.b]].forEach(([m, col]) => { G.dot(ctx, m.x, m.y, MR, col); ctx.globalAlpha = .35; G.dot(ctx, m.x, m.y, MR * .55, c.card); ctx.globalAlpha = 1; G.dot(ctx, m.x, m.y, MR * .3, col) });
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+const aim = e => { const p = G.pos(e, cv, W, H); target = { x: p.x, y: p.y - (e.pointerType == 'touch' ? 30 : 0) } };
+cv.addEventListener('pointerdown', aim); cv.addEventListener('pointermove', aim);
+const keys = G.keys(); setInterval(() => { const k = 18; if (keys.arrowleft || keys.a) target.x = me.x - k; if (keys.arrowright || keys.d) target.x = me.x + k; if (keys.arrowup || keys.w) target.y = me.y - k; if (keys.arrowdown || keys.s) target.y = me.y + k }, 16);
+G.redraw = draw; reset(); draw();
+G.overlay('Puck', 'You are blue. Score into the top goal.', start);
+</script>
+</body>
+</html>

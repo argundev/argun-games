@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Seeds · Argun Games</title>
+<meta name="description" content="Sow seeds, capture, fill your store. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Seeds</b><small>Argun Games</small></div><div class="stats"><span>You<b id="you">0</b></span><span>CPU<b id="cpu">0</b></span></div></header>
+<main class="stage">
+<style>
+.mc2{display:grid;grid-template-columns:1fr repeat(6,1fr) 1fr;grid-template-rows:1fr 1fr;gap:8px;aspect-ratio:2.2;padding:12px;background:color-mix(in srgb,var(--y) 12%,var(--card));border:1px solid var(--line);border-radius:var(--radius)}
+.pit{position:relative;border-radius:50%;background:var(--card);box-shadow:inset 0 3px 8px rgba(0,0,0,.12);display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:clamp(12px,3.4vw,18px);transition:transform .2s var(--spring),box-shadow .2s}
+.pit.my{cursor:pointer}
+.pit.my.can:hover{transform:scale(1.06);box-shadow:inset 0 3px 8px rgba(0,0,0,.12),0 0 0 3px var(--g)}
+.pit.hot{background:color-mix(in srgb,var(--y) 40%,var(--card))}
+.store{grid-row:span 2;border-radius:999px;background:var(--card);box-shadow:inset 0 3px 8px rgba(0,0,0,.12);display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:clamp(16px,5vw,26px)}
+.store.me{color:var(--b)}.store.ai{color:var(--accent)}
+</style>
+<div class="board" style="--w:620px;--ar:2.2;--chrome:240px"><div class="mc2" id="g"></div><div id="overlay" hidden></div></div>
+<p class="hint" id="st">Your pits are on the bottom row · sow counter-clockwise · land in your store to go again</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), st = G.$('st');
+let b, turn, busy, hot = -1;
+// 0-5 you (left→right bottom), 6 your store, 7-12 cpu (right→left top), 13 cpu store
+function sow(bb, i, p) {
+  bb = bb.slice(); let n = bb[i]; bb[i] = 0; let k = i;
+  while (n) { k = (k + 1) % 14; if (k == (p == 1 ? 13 : 6)) continue; bb[k]++; n-- }
+  let again = k == (p == 1 ? 6 : 13);
+  const mine = p == 1 ? k >= 0 && k <= 5 : k >= 7 && k <= 12;
+  if (mine && bb[k] == 1 && bb[12 - k] > 0) { bb[p == 1 ? 6 : 13] += bb[12 - k] + 1; bb[k] = 0; bb[12 - k] = 0 }
+  const s1 = bb.slice(0, 6).reduce((a, x) => a + x, 0), s2 = bb.slice(7, 13).reduce((a, x) => a + x, 0), over = !s1 || !s2;
+  if (over) { bb[6] += s1; bb[13] += s2; for (let j = 0; j < 13; j++) if (j != 6) bb[j] = 0 }
+  return { bb, again: again && !over, over, last: k };
+}
+function mm(bb, p, d, a, be) {
+  const pits = p == 2 ? [7, 8, 9, 10, 11, 12] : [0, 1, 2, 3, 4, 5], ms = pits.filter(i => bb[i]);
+  if (!d || !ms.length) return { s: bb[13] - bb[6] };
+  let best = { s: p == 2 ? -1e9 : 1e9, i: ms[0] };
+  for (const i of ms) { const r = sow(bb, i, p), np = r.over ? 0 : r.again ? p : 3 - p; const v = r.over ? { s: r.bb[13] - r.bb[6] } : mm(r.bb, np, d - 1, a, be); if (p == 2 ? v.s > best.s : v.s < best.s) best = { s: v.s, i }; if (p == 2) a = Math.max(a, v.s); else be = Math.min(be, v.s); if (be <= a) break }
+  return best;
+}
+function render() {
+  const pos = i => i <= 5 ? `grid-row:2;grid-column:${i + 2}` : i >= 7 && i <= 12 ? `grid-row:1;grid-column:${14 - i}` : '';
+  el.innerHTML = `<div class="store ai" style="grid-column:1;grid-row:1/3">${b[13]}</div><div class="store me" style="grid-column:8;grid-row:1/3">${b[6]}</div>` +
+    b.map((v, i) => i == 6 || i == 13 ? '' : `<button class="pit${i <= 5 ? ' my' : ''}${i <= 5 && v && turn == 1 && !busy ? ' can' : ''}${i == hot ? ' hot' : ''}" style="${pos(i)}" data-i="${i}">${v}</button>`).join('');
+  G.set('you', b[6]); G.set('cpu', b[13]);
+}
+async function play(i, p) {
+  busy = true; let n = b[i]; b[i] = 0; let k = i; hot = i; render();
+  while (n) { k = (k + 1) % 14; if (k == (p == 1 ? 13 : 6)) continue; b[k]++; n--; hot = k; G.tone(300 + k * 20, .04, 'triangle', .06); render(); await G.sleep(140) }
+  const mine = p == 1 ? k <= 5 : k >= 7 && k <= 12;
+  if (mine && b[k] == 1 && b[12 - k] > 0) { b[p == 1 ? 6 : 13] += b[12 - k] + 1; b[k] = 0; b[12 - k] = 0; G.sfx('win') }
+  const s1 = b.slice(0, 6).reduce((a, x) => a + x, 0), s2 = b.slice(7, 13).reduce((a, x) => a + x, 0);
+  hot = -1;
+  if (!s1 || !s2) { b[6] += s1; b[13] += s2; for (let j = 0; j < 13; j++) if (j != 6) b[j] = 0; render(); const w = b[6] > b[13]; return G.overlay(w ? 'You win!' : b[6] == b[13] ? 'Draw' : 'CPU wins', `${b[6]} : ${b[13]}`, reset) }
+  const again = k == (p == 1 ? 6 : 13);
+  turn = again ? p : 3 - p; busy = false; render();
+  st.textContent = turn == 1 ? (again ? 'Extra turn!' : 'Your move') : (again ? 'CPU goes again…' : 'CPU is thinking…');
+  if (turn == 2) { busy = true; setTimeout(() => play(mm(b, 2, 6, -1e9, 1e9).i, 2), 600) }
+}
+el.onclick = e => { const t = e.target.closest('.pit'); if (!t || turn != 1 || busy) return; const i = +t.dataset.i; if (i > 5 || !b[i]) return; play(i, 1) };
+function reset() { b = [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0]; turn = 1; busy = false; hot = -1; st.textContent = 'Your pits are on the bottom row · land in your store to go again'; render() }
+reset();
+</script>
+</body>
+</html>

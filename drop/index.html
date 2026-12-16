@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Drop · Argun Games</title>
+<meta name="description" content="Drop numbers, merge matching neighbours. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Drop</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.dp{position:relative;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(7,1fr);gap:5px;aspect-ratio:5/7;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.dp .col{position:absolute;top:8px;bottom:8px;width:calc((100% - 16px - 20px) / 5);border-radius:12px;transition:background .15s;z-index:2}
+.dp .col:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.dp .t{display:grid;place-items:center;border-radius:10px;font-family:var(--mono);font-weight:700;font-size:clamp(14px,4.4vw,22px);color:#fff}
+.dp .t.e{background:var(--tile)}
+.dp .t.new{animation:pop .3s var(--spring)}
+.nx{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.nx b{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);color:#fff;font-size:18px}
+</style>
+<div class="nx">Next <b id="nx"></b> then <b id="nx2" style="width:30px;height:30px;font-size:13px;opacity:.6"></b></div>
+<div class="board" style="--w:380px;--ar:.714;--chrome:290px"><div class="dp" id="g"></div><div id="overlay" hidden></div></div>
+<p class="hint">Tap a column (or keys 1–5) to drop · equal neighbours merge and double</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const C = 5, R = 7, el = G.$('g');
+let g, nx, nx2, score, busy;
+const color = v => `hsl(${(Math.log2(v) * 37 + 10) % 360} 70% ${Math.max(38, 58 - Math.log2(v))}%)`;
+const rnd = () => { const top = Math.max(2, ...g.filter(Boolean)); const lim = Math.max(2, Math.min(6, Math.log2(top) - 1)); return 2 ** (1 + G.rnd(lim)) };
+function reset() { g = Array(C * R).fill(0); score = 0; busy = false; G.score(0); nx = 2; nx2 = 4; render() }
+function render(fresh = new Set()) {
+  el.innerHTML = g.map((v, i) => `<div class="t${v ? '' : ' e'}${fresh.has(i) ? ' new' : ''}" style="${v ? 'background:' + color(v) : ''}">${v || ''}</div>`).join('') +
+    [...Array(C)].map((_, k) => `<button class="col" data-c="${k}" style="left:calc(8px + ${k} * ((100% - 16px - 20px) / 5 + 5px))"></button>`).join('');
+  [['nx', nx], ['nx2', nx2]].forEach(([id, v]) => { const e = G.$(id); e.textContent = v; e.style.background = color(v) });
+}
+function gravity() { for (let c = 0; c < C; c++) { const col = []; for (let r = R - 1; r >= 0; r--) if (g[r * C + c]) col.push(g[r * C + c]); for (let r = R - 1, k = 0; r >= 0; r--, k++) g[r * C + c] = col[k] || 0 } }
+async function drop(c) {
+  if (busy) return; let r = -1; for (let k = R - 1; k >= 0; k--) if (!g[k * C + c]) { r = k; break }
+  if (r < 0) { G.sfx('bad'); return }
+  busy = true; g[r * C + c] = nx; nx = nx2; nx2 = rnd(); G.sfx('tap'); render(new Set([r * C + c]));
+  let focus = [r * C + c], chain = 0;
+  while (true) {
+    let merged = false;
+    for (const i of focus) {
+      const v = g[i]; if (!v) continue; const x = i % C, y = i / C | 0;
+      const ns = [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]].filter(([a, b]) => a >= 0 && a < C && b >= 0 && b < R && g[b * C + a] == v).map(([a, b]) => b * C + a);
+      if (!ns.length) continue;
+      ns.forEach(j => g[j] = 0); g[i] = v * 2 ** ns.length; score += g[i]; chain++; merged = true;
+      G.tone(300 + Math.log2(g[i]) * 40, .12, 'sine', .1, 1.4); G.score(score); break;
+    }
+    if (!merged) break;
+    await G.sleep(140); gravity(); render(); await G.sleep(140);
+    focus = g.map((v, i) => v ? i : -1).filter(i => i >= 0).sort((a, b) => b - a);
+  }
+  busy = false; render();
+  if (g.slice(0, C).every(Boolean)) { G.best(score); G.overlay('Board full', `Score ${score}`, reset) }
+}
+el.onclick = e => { const b = e.target.closest('.col'); if (b) drop(+b.dataset.c) };
+addEventListener('keydown', e => { const i = '12345'.indexOf(e.key); if (i >= 0) drop(i) });
+G.best(); reset();
+</script>
+</body>
+</html>

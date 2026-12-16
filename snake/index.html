@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snake · Argun Games</title>
+<meta name="description" content="Eat, grow, don't bite yourself.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Snake</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:440px"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Arrow keys / WASD · swipe on mobile</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 20, S = 22, W = N * S, ctx = G.canvas('c', W, W), c = G.c;
+let snake, dir, next, food, score, timer = 0;
+const reset = () => { snake = [{x:8,y:10},{x:7,y:10},{x:6,y:10}]; dir = next = {x:1,y:0}; score = 0; G.score(0); place(); draw() };
+const place = () => { do food = {x: Math.random()*N|0, y: Math.random()*N|0}; while (snake.some(p => p.x == food.x && p.y == food.y)) };
+function step() {
+  dir = next;
+  const h = {x: snake[0].x + dir.x, y: snake[0].y + dir.y}, eat = h.x == food.x && h.y == food.y, body = eat ? snake : snake.slice(0, -1);
+  if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || body.some(p => p.x == h.x && p.y == h.y)) return over();
+  snake.unshift(h);
+  if (eat) { G.score(++score); place() } else snake.pop();
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, W);
+  ctx.fillStyle = c.line;
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) { ctx.beginPath(); ctx.arc(x*S+S/2, y*S+S/2, 1.2, 0, 7); ctx.fill() }
+  ctx.fillStyle = c.accent; ctx.beginPath(); ctx.arc(food.x*S+S/2, food.y*S+S/2, S/2-4, 0, 7); ctx.fill();
+  ctx.fillStyle = c.fg;
+  snake.forEach((p, i) => { if (!i) return; ctx.globalAlpha = Math.max(.35, 1 - i / snake.length * .65); ctx.beginPath(); ctx.roundRect(p.x*S+2, p.y*S+2, S-4, S-4, 6); ctx.fill() });
+  ctx.globalAlpha = 1; G.av(ctx, snake[0].x*S+S/2, snake[0].y*S+S/2+1, S*.5, { look: Math.atan2(dir.y, dir.x) });
+  ctx.globalAlpha = 1;
+}
+function over() { clearInterval(timer); timer = 0; G.best(score); G.overlay('Game over', `Score ${score} · tap to play again`, start) }
+function start() { reset(); timer = setInterval(step, 95) }
+const K = {arrowup:[0,-1], arrowdown:[0,1], arrowleft:[-1,0], arrowright:[1,0], w:[0,-1], s:[0,1], a:[-1,0], d:[1,0]};
+const turn = ([x, y]) => { if (x == -dir.x && y == -dir.y) return; next = {x, y} };
+addEventListener('keydown', e => { const k = K[e.key.toLowerCase()]; if (k) { e.preventDefault(); if (timer) turn(k) } });
+G.swipe(G.$('c'), d => timer && turn({up:[0,-1], down:[0,1], left:[-1,0], right:[1,0]}[d]));
+G.redraw = draw; reset(); G.best();
+G.overlay('Snake', 'Eat the dots and grow. Avoid the walls and your tail.', start);
+</script>
+</body>
+</html>

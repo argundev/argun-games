@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Putt · Argun Games</title>
+<meta name="description" content="Drag, aim and sink it. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Putt</b><small>Argun Games</small></div><div class="stats"><span>Hole<b id="hole">1/9</b></span><span>Strokes<b id="score">0</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Drag back from anywhere, release to shoot · 9 holes, fewest strokes wins</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, BR = 7, HR = 12, M = 14, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let ball, hole, walls, hn, strokes, holeStrokes, aim = null, halt, sinking = 0, msg = '', msgT = 0;
+function course() {
+  ball = { x: W / 2 + (Math.random() - .5) * 120, y: H - 70, vx: 0, vy: 0 };
+  hole = { x: 60 + Math.random() * (W - 120), y: 70 + Math.random() * 60 };
+  walls = []; const n = Math.min(4, 1 + Math.floor(hn / 2));
+  for (let i = 0, k = 0; i < n && k < 200; k++) {
+    const horiz = Math.random() < .65, w = horiz ? 80 + Math.random() * 120 : 16, h = horiz ? 16 : 70 + Math.random() * 80;
+    const r = { x: M + Math.random() * (W - 2 * M - w), y: 160 + Math.random() * (H - 330 - h), w, h, mv: hn > 4 && Math.random() < .4 ? (Math.random() < .5 ? -1 : 1) * 50 : 0 };
+    if (walls.some(o => r.x < o.x + o.w + 20 && r.x + r.w + 20 > o.x && r.y < o.y + o.h + 20 && r.y + r.h + 20 > o.y)) continue;
+    walls.push(r); i++;
+  }
+  holeStrokes = 0; sinking = 0; G.set('hole', hn + '/9');
+}
+function reset() { hn = 1; strokes = 0; G.score(0); course() }
+const still = () => Math.hypot(ball.vx, ball.vy) < 4;
+function tick(dt) {
+  msgT = Math.max(0, msgT - dt);
+  walls.forEach(w => { if (w.mv) { w.x += w.mv * dt; if (w.x < M || w.x + w.w > W - M) w.mv = -w.mv } });
+  if (sinking) { sinking -= dt; ball.x += (hole.x - ball.x) * .2; ball.y += (hole.y - ball.y) * .2; if (sinking <= 0) next(); return draw() }
+  const steps = 4;
+  for (let s = 0; s < steps; s++) {
+    const d = dt / steps; ball.x += ball.vx * d; ball.y += ball.vy * d;
+    if (ball.x < M + BR) { ball.x = M + BR; ball.vx = Math.abs(ball.vx) * .85; G.sfx('hit') }
+    if (ball.x > W - M - BR) { ball.x = W - M - BR; ball.vx = -Math.abs(ball.vx) * .85; G.sfx('hit') }
+    if (ball.y < M + BR) { ball.y = M + BR; ball.vy = Math.abs(ball.vy) * .85; G.sfx('hit') }
+    if (ball.y > H - M - BR) { ball.y = H - M - BR; ball.vy = -Math.abs(ball.vy) * .85; G.sfx('hit') }
+    for (const w of walls) {
+      const nx = Math.max(w.x, Math.min(ball.x, w.x + w.w)), ny = Math.max(w.y, Math.min(ball.y, w.y + w.h)), dx = ball.x - nx, dy = ball.y - ny, dd = Math.hypot(dx, dy);
+      if (dd < BR && dd > 0) { const ux = dx / dd, uy = dy / dd, dot = ball.vx * ux + ball.vy * uy; if (dot < 0) { ball.vx -= 2 * dot * ux; ball.vy -= 2 * dot * uy; ball.vx *= .85; ball.vy *= .85; G.sfx('hit') } ball.x = nx + ux * BR; ball.y = ny + uy * BR }
+    }
+  }
+  const f = Math.pow(.38, dt); ball.vx *= f; ball.vy *= f; if (still()) ball.vx = ball.vy = 0;
+  const dh = Math.hypot(ball.x - hole.x, ball.y - hole.y), sp = Math.hypot(ball.vx, ball.vy);
+  if (dh < HR - 2 && sp < 520) { sinking = .35; G.sfx('win'); msg = holeStrokes == 1 ? 'Hole in one!' : holeStrokes == 2 ? 'Birdie' : holeStrokes == 3 ? 'Par' : holeStrokes + ' strokes'; msgT = 1.4 }
+  else if (dh < HR + 10 && sp > 0) { ball.vx += (hole.x - ball.x) * dt * 6; ball.vy += (hole.y - ball.y) * dt * 6 }
+  draw();
+}
+function next() { if (hn == 9) { halt(); G.best(strokes, true); return G.overlay('Round complete', `${strokes} strokes · par 27`, start) } hn++; course() }
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `color-mix(in srgb, ${c.g} 10%, ${c.card})`; ctx.fillStyle = c.g; ctx.globalAlpha = .08; ctx.beginPath(); ctx.roundRect(M, M, W - 2 * M, H - 2 * M, 14); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = c.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(M, M, W - 2 * M, H - 2 * M, 14); ctx.stroke();
+  walls.forEach(w => G.rr(ctx, w.x, w.y, w.w, w.h, 5, c.fg));
+  G.dot(ctx, hole.x, hole.y, HR, c.fg);
+  ctx.strokeStyle = c.accent; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hole.x, hole.y); ctx.lineTo(hole.x, hole.y - 34); ctx.stroke();
+  ctx.fillStyle = c.accent; ctx.beginPath(); ctx.moveTo(hole.x, hole.y - 34); ctx.lineTo(hole.x + 16, hole.y - 28); ctx.lineTo(hole.x, hole.y - 22); ctx.fill();
+  if (aim && still()) {
+    const dx = aim.sx - aim.x, dy = aim.sy - aim.y, p = Math.min(1, Math.hypot(dx, dy) / 160), a = Math.atan2(dy, dx);
+    ctx.globalAlpha = .6; ctx.fillStyle = p > .8 ? c.accent : c.fg;
+    for (let i = 1; i <= 8; i++) { const d = i * 12 * (0.4 + p); G.dot(ctx, ball.x + Math.cos(a) * d, ball.y + Math.sin(a) * d, 2.5 - i * .15, ctx.fillStyle) }
+    ctx.globalAlpha = 1;
+  }
+  const s = sinking ? Math.max(.2, sinking / .35) : 1;
+  G.dot(ctx, ball.x, ball.y, BR * s, c.card); ctx.strokeStyle = c.fg; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ball.x, ball.y, BR * s, 0, 7); ctx.stroke();
+  if (msgT) { ctx.globalAlpha = Math.min(1, msgT * 2); G.text(ctx, msg, W / 2, H / 2, 30, c.fg, 700); ctx.globalAlpha = 1 }
+}
+function start() { halt && halt(); reset(); halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { if (!still() || sinking) return; const p = G.pos(e, cv, W, H); aim = { sx: p.x, sy: p.y, x: p.x, y: p.y }; cv.setPointerCapture(e.pointerId) });
+cv.addEventListener('pointermove', e => { if (aim) { const p = G.pos(e, cv, W, H); aim.x = p.x; aim.y = p.y } });
+cv.addEventListener('pointerup', () => {
+  if (!aim) return; const dx = aim.sx - aim.x, dy = aim.sy - aim.y, d = Math.hypot(dx, dy); aim = null;
+  if (d < 8) return; const p = Math.min(1, d / 160) * 900; ball.vx = dx / d * p; ball.vy = dy / d * p;
+  holeStrokes++; G.score(++strokes); G.sfx('tap');
+});
+G.redraw = draw; reset(); draw(); G.best(null, true);
+G.overlay('Putt', 'Pull back like a slingshot. Nine holes, par 27.', start);
+</script>
+</body>
+</html>

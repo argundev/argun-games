@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pegs · Argun Games</title>
+<meta name="description" content="Jump pegs until only one is left. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Pegs</b><small>Argun Games</small></div><div class="stats"><span>Pegs<b id="score">32</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<style>
+.pg{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(4px,1.4vw,8px);aspect-ratio:1;padding:clamp(10px,3vw,18px);background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.pg b{visibility:hidden}
+.pg button{border-radius:50%;background:var(--tile);display:grid;place-items:center;transition:transform .2s var(--spring)}
+.pg button::after{content:"";width:72%;height:72%;border-radius:50%;background:var(--b);transform:scale(0);transition:transform .25s var(--spring),background .2s}
+.pg button.on::after{transform:scale(1)}
+.pg button.sel::after{background:var(--fg);transform:scale(1.1)}
+.pg button.tg{box-shadow:inset 0 0 0 2px var(--b)}
+.pg button.tg::after{transform:scale(.3);opacity:.5}
+</style>
+<div class="board" style="--w:460px;--chrome:260px"><div class="pg" id="g"></div><div id="overlay" hidden></div></div>
+<div class="row"><button class="btn" id="undo">Undo</button><button class="btn" id="re">Restart</button></div>
+<p class="hint">Tap a peg, then a highlighted hole to jump over a neighbour</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), N = 7;
+const valid = i => { const r = i / N | 0, c = i % N; return (r >= 2 && r <= 4) || (c >= 2 && c <= 4) };
+let b, sel = -1, hist;
+el.innerHTML = [...Array(N * N)].map((_, i) => valid(i) ? `<button data-i="${i}"></button>` : '<b></b>').join('');
+const btn = i => el.querySelector(`[data-i="${i}"]`);
+function jumps(i) { const r = i / N | 0, c = i % N, out = []; [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([a, d]) => { const R = r + a * 2, C = c + d * 2, m = (r + a) * N + c + d, t = R * N + C; if (R >= 0 && R < N && C >= 0 && C < N && valid(t) && b[m] && !b[t]) out.push([t, m]) }); return out }
+function render() {
+  const tg = sel >= 0 ? new Map(jumps(sel)) : new Map();
+  for (let i = 0; i < N * N; i++) if (valid(i)) btn(i).className = (b[i] ? 'on' : '') + (i == sel ? ' sel' : '') + (tg.has(i) ? ' tg' : '');
+  G.set('score', b.filter(Boolean).length);
+}
+function reset() { b = [...Array(N * N)].map((_, i) => valid(i) && i != 24 ? 1 : 0); sel = -1; hist = []; render() }
+el.onclick = e => {
+  const t = e.target.closest('button'); if (!t) return; const i = +t.dataset.i;
+  if (b[i]) { sel = sel == i ? -1 : i; G.sfx('tap'); return render() }
+  if (sel < 0) return;
+  const j = jumps(sel).find(([x]) => x == i); if (!j) return;
+  hist.push(b.slice()); b[sel] = 0; b[j[1]] = 0; b[i] = 1; sel = -1; G.tone(600, .06, 'triangle', .08, 1.3); render();
+  const left = b.filter(Boolean).length;
+  if (!b.some((v, k) => v && jumps(k).length)) { G.best(left, true); setTimeout(() => G.overlay(left == 1 ? (b[24] ? 'Perfect!' : 'Solved!') : 'No more jumps', `${left} peg${left > 1 ? 's' : ''} left`, reset), 500) }
+};
+G.$('undo').onclick = () => { if (hist.length) { b = hist.pop(); sel = -1; render() } };
+G.$('re').onclick = reset;
+G.best(null, true); reset();
+</script>
+</body>
+</html>

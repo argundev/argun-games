@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sum · Argun Games</title>
+<meta name="description" content="Quick maths against the clock. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Sum</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.sq{display:flex;flex-direction:column;justify-content:center;gap:18px;aspect-ratio:1.1;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.bar2{height:6px;border-radius:3px;background:var(--tile);overflow:hidden}
+.bar2 i{display:block;height:100%;width:100%;background:var(--b);transform-origin:left;border-radius:3px}
+.q{font-size:clamp(40px,12vw,64px);font-weight:700;letter-spacing:-.04em;text-align:center;font-family:var(--mono)}
+.q.ok{animation:pop .3s var(--spring);color:var(--g)}
+.q.no{animation:shake .3s;color:var(--accent)}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ans button{height:64px;border-radius:16px;background:var(--tile);font-family:var(--mono);font-size:24px;font-weight:600;transition:transform .15s var(--spring),background .15s}
+.ans button:hover{background:color-mix(in srgb,var(--b) 15%,var(--tile))}
+.ans button:active{transform:scale(.93)}
+</style>
+<div class="board" style="--w:440px;--ar:1.1"><div class="sq"><div class="bar2"><i id="tb"></i></div><div class="q" id="q">7 + 5</div><div class="ans" id="ans"></div></div><div id="overlay" hidden></div></div>
+<p class="hint">Right answers add time, wrong ones take it away · keys 1–4</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const q = G.$('q'), ans = G.$('ans'), tb = G.$('tb'), MAX = 10;
+let score, left, right, halt, on = false;
+function make() {
+  const lv = Math.min(10, 1 + score / 4 | 0), op = G.pick(lv < 3 ? ['+', '−'] : lv < 6 ? ['+', '−', '×'] : ['+', '−', '×', '÷']);
+  let a, b, r;
+  if (op == '+') { a = 2 + G.rnd(5 + lv * 6); b = 2 + G.rnd(5 + lv * 6); r = a + b }
+  else if (op == '−') { a = 5 + G.rnd(8 + lv * 6); b = 1 + G.rnd(a); r = a - b }
+  else if (op == '×') { a = 2 + G.rnd(3 + lv); b = 2 + G.rnd(8); r = a * b }
+  else { b = 2 + G.rnd(8); r = 2 + G.rnd(3 + lv); a = b * r }
+  right = r; q.textContent = `${a} ${op} ${b}`; q.className = 'q';
+  const set = new Set([r]); while (set.size < 4) { const d = r + (G.rnd(2) ? 1 : -1) * (1 + G.rnd(Math.max(3, r * .2 | 0))); if (d >= 0) set.add(d) }
+  ans.innerHTML = G.shuffle([...set]).map(v => `<button>${v}</button>`).join('');
+}
+function pick(v) {
+  if (!on) return;
+  if (v == right) { G.score(++score); left = Math.min(MAX, left + 1.2); q.classList.add('ok'); setTimeout(make, 160) }
+  else { left -= 2; G.sfx('bad'); G.vibe(30); q.classList.remove('no'); void q.offsetWidth; q.classList.add('no') }
+}
+function tick(dt) { left -= dt; tb.style.transform = `scaleX(${Math.max(0, left / MAX)})`; tb.style.background = left < 3 ? 'var(--accent)' : 'var(--b)'; if (left <= 0) { on = false; halt(); G.best(score); G.overlay("Time's up", `You solved ${score}`, start) } }
+function start() { score = 0; left = MAX; G.score(0); on = true; make(); halt = G.loop(tick) }
+ans.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.textContent) };
+addEventListener('keydown', e => { const i = '1234'.indexOf(e.key); if (i >= 0 && ans.children[i]) pick(+ans.children[i].textContent) });
+G.best(); make(); G.overlay('Sum', 'Pick the right answer before the bar runs out.', start);
+</script>
+</body>
+</html>

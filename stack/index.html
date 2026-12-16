@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stack · Argun Games</title>
+<meta name="description" content="Drop blocks. Build the tallest tower. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Stack</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Tap, click or press space to drop the block</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, BH = 26, BASE = H - 70, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let tower, cur, deb, speed, cam, score, halt, playing = false, perfect = 0, combo = 0;
+const col = i => `hsl(${(14 + i * 7) % 360} 88% ${62 - Math.sin(i / 3) * 6}%)`;
+function reset() { tower = [{ x: 80, w: 200 }]; deb = []; speed = 160; cam = 0; score = 0; combo = 0; G.score(0); spawn() }
+function spawn() { const top = tower[tower.length - 1], from = tower.length % 2 ? -1 : 1; cur = { x: from < 0 ? -top.w : W, w: top.w, d: -from } }
+function drop() {
+  if (!playing) return;
+  const top = tower[tower.length - 1];
+  if (Math.abs(cur.x - top.x) < 5) { cur.x = top.x; perfect = 1; combo++; G.sfx('win'); if (combo >= 3) cur.w = Math.min(220, cur.w + 8) } else combo = 0;
+  const l = Math.max(cur.x, top.x), r = Math.min(cur.x + cur.w, top.x + top.w);
+  if (r <= l) { deb.push({ x: cur.x, y: yOf(tower.length), w: cur.w, vy: 0, i: tower.length }); return over() }
+  if (cur.x < l) deb.push({ x: cur.x, y: yOf(tower.length), w: l - cur.x, vy: 0, i: tower.length });
+  if (cur.x + cur.w > r) deb.push({ x: r, y: yOf(tower.length), w: cur.x + cur.w - r, vy: 0, i: tower.length });
+  tower.push({ x: l, w: r - l }); G.score(++score); G.vibe(8);
+  speed = Math.min(420, speed + 9); spawn();
+}
+const yOf = i => BASE - i * BH;
+function tick(dt) {
+  if (playing) { cur.x += cur.d * speed * dt; if (cur.x > W - cur.w * .2) cur.d = -1; if (cur.x < -cur.w * .8) cur.d = 1 }
+  const want = Math.max(0, (tower.length - 10) * BH); cam += (want - cam) * Math.min(1, dt * 5);
+  deb.forEach(d => { d.vy += 1600 * dt; d.y += d.vy * dt }); deb = deb.filter(d => d.y < H + cam + 100);
+  perfect = Math.max(0, perfect - dt * 2);
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  G.text(ctx, score, W / 2, 110, 96, c.tile, 700);
+  ctx.save(); ctx.translate(0, cam);
+  tower.forEach((b, i) => G.rr(ctx, b.x, yOf(i), b.w, BH - 2, 4, i ? col(i) : c.fg));
+  deb.forEach(d => { ctx.globalAlpha = .8; G.rr(ctx, d.x, d.y, d.w, BH - 2, 4, col(d.i)); ctx.globalAlpha = 1 });
+  if (playing) G.rr(ctx, cur.x, yOf(tower.length), cur.w, BH - 2, 4, col(tower.length));
+  if (perfect) { const t = tower[tower.length - 1]; ctx.globalAlpha = perfect; ctx.strokeStyle = c.fg; ctx.lineWidth = 2; ctx.strokeRect(t.x - (1 - perfect) * 12, yOf(tower.length - 1) - (1 - perfect) * 12, t.w + (1 - perfect) * 24, BH - 2 + (1 - perfect) * 24); ctx.globalAlpha = 1 }
+  ctx.restore();
+}
+function over() { playing = false; G.best(score); setTimeout(() => { halt(); G.overlay('Tower down', `Height ${score}`, start) }, 700) }
+function start() { halt && halt(); reset(); playing = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); drop() });
+addEventListener('keydown', e => { if (e.key == ' ' || e.key == 'Enter') { e.preventDefault(); drop() } });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Stack', 'Line blocks up perfectly to keep them wide.', start);
+</script>
+</body>
+</html>

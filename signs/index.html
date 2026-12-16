@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Signs · Argun Games</title>
+<meta name="description" content="Fill the grid, respecting every < and >. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Signs</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="lvl">1</b></span><span>Time<b id="time">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.sg{display:grid;grid-template-columns:repeat(var(--m),auto);gap:0;aspect-ratio:1;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);align-items:stretch;justify-items:stretch}
+.sg .c{border-radius:10px;background:var(--tile);border:0;font-family:var(--mono);font-size:clamp(18px,5.5vw,26px);font-weight:600;color:var(--b)}
+.sg .c.fix{color:var(--fg)}
+.sg .c.sel{box-shadow:inset 0 0 0 3px var(--b)}
+.sg .c.bad{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--tile))}
+.sg .s{display:grid;place-items:center;font-size:clamp(11px,3vw,15px);font-weight:700;color:var(--muted)}
+.sg .s.v{transform:rotate(90deg)}
+.sg.win .c{background:color-mix(in srgb,var(--g) 18%,var(--tile))}
+.np{display:flex;gap:6px;justify-content:center}
+.np button{width:52px;height:50px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-family:var(--mono);font-size:20px;font-weight:600}
+</style>
+<div class="board" style="--w:440px;--chrome:300px"><div class="sg" id="g"></div><div id="overlay" hidden></div></div>
+<div class="np" id="np"></div>
+<p class="hint">Each row and column uses every number once · arrows point to the smaller number</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), np = G.$('np');
+let n, sol, cur, fix, H2, V2, sel = -1, lvl = +G.store.get('ag-signs-lvl') || 1, t0, ti, done;
+function build() {
+  n = lvl < 4 ? 4 : 5;
+  const rows = G.shuffle([...Array(n).keys()]), cols = G.shuffle([...Array(n).keys()]), sym = G.shuffle([...Array(n)].map((_, i) => i + 1));
+  sol = []; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) sol.push(sym[(rows[r] + cols[c]) % n]);
+  H2 = {}; V2 = {};
+  const pairs = []; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { if (c < n - 1) pairs.push(['h', r * n + c]); if (r < n - 1) pairs.push(['v', r * n + c]) }
+  G.shuffle(pairs).slice(0, Math.round(pairs.length * (lvl < 3 ? .5 : .4))).forEach(([t, i]) => t == 'h' ? H2[i] = 1 : V2[i] = 1);
+  fix = new Set(G.shuffle([...Array(n * n).keys()]).slice(0, lvl < 3 ? n : n - 1));
+  cur = sol.map((v, i) => fix.has(i) ? v : 0); sel = -1; done = false; G.set('lvl', lvl);
+  np.innerHTML = [...Array(n)].map((_, i) => `<button data-v="${i + 1}">${i + 1}</button>`).join('') + '<button data-v="0">⌫</button>';
+  clearInterval(ti); t0 = Date.now(); G.set('time', 0); ti = setInterval(() => G.set('time', (Date.now() - t0) / 1000 | 0), 500);
+  render();
+}
+function bad() {
+  const b = new Set();
+  for (let i = 0; i < n * n; i++) { if (!cur[i]) continue; const r = i / n | 0, c = i % n;
+    for (let k = 0; k < n; k++) { if (k != c && cur[r * n + k] == cur[i]) b.add(i); if (k != r && cur[k * n + c] == cur[i]) b.add(i) }
+    if (H2[i] && cur[i + 1] && (sol[i] < sol[i + 1]) != (cur[i] < cur[i + 1])) { b.add(i); b.add(i + 1) }
+    if (V2[i] && cur[i + n] && (sol[i] < sol[i + n]) != (cur[i] < cur[i + n])) { b.add(i); b.add(i + n) } }
+  return b;
+}
+function render() {
+  const m = 2 * n - 1, bd = bad(); el.style.setProperty('--m', m); el.style.gridTemplateColumns = [...Array(m)].map((_, k) => k % 2 ? '18px' : '1fr').join(' '); el.style.gridTemplateRows = el.style.gridTemplateColumns;
+  let h = '';
+  for (let R = 0; R < m; R++) for (let C = 0; C < m; C++) {
+    const r = R >> 1, c = C >> 1, i = r * n + c;
+    if (R % 2 == 0 && C % 2 == 0) h += `<button class="c${fix.has(i) ? ' fix' : ''}${i == sel ? ' sel' : ''}${bd.has(i) ? ' bad' : ''}" data-i="${i}">${cur[i] || ''}</button>`;
+    else if (R % 2 == 0) h += `<span class="s">${H2[i] ? (sol[i] < sol[i + 1] ? '<' : '>') : ''}</span>`;
+    else if (C % 2 == 0) h += `<span class="s v">${V2[i] ? (sol[i] < sol[i + n] ? '<' : '>') : ''}</span>`;
+    else h += '<span></span>';
+  }
+  el.innerHTML = h;
+  if (!bd.size && cur.every(Boolean) && !done) { done = true; clearInterval(ti); el.classList.add('win'); G.best(lvl); lvl++; G.store.set('ag-signs-lvl', lvl); G.sfx('win'); setTimeout(() => { el.classList.remove('win'); G.overlay('Solved!', `${(Date.now() - t0) / 1000 | 0}s`, build, 'Next puzzle') }, 600) }
+}
+function put(v) { if (sel < 0 || fix.has(sel) || done) return; cur[sel] = v; G.sfx('tap'); render() }
+el.onclick = e => { const b = e.target.closest('.c'); if (!b) return; sel = +b.dataset.i; render() };
+np.onclick = e => { const b = e.target.closest('button'); if (b) put(+b.dataset.v) };
+addEventListener('keydown', e => { if (/^[1-5]$/.test(e.key) && +e.key <= n) put(+e.key); if (e.key == 'Backspace' || e.key == '0') put(0) });
+G.best(); build();
+</script>
+</body>
+</html>

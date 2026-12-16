@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Higher · Argun Games</title>
+<meta name="description" content="Higher or lower? Build a streak. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Higher</b><small>Argun Games</small></div><div class="stats"><span>Streak<b id="score">0</b></span><span>Left<b id="left">52</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>.card{position:relative;width:clamp(96px,26vw,140px);aspect-ratio:5/7;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:0 14px 30px -18px rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px;font-weight:700;animation:deal .45s var(--spring) both}
+.card.red{color:var(--accent)}
+.card .r{font-size:clamp(18px,5vw,24px);line-height:1}
+.card .m{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(34px,10vw,52px)}
+.card .r.b{align-self:flex-end;transform:rotate(180deg)}
+.card.back{background:repeating-linear-gradient(45deg,var(--fg) 0 6px,color-mix(in srgb,var(--fg) 80%,var(--bg)) 6px 12px);border-color:var(--fg)}
+.card.back *{display:none}
+@keyframes deal{from{transform:translateY(-30px) rotate(-6deg);opacity:0}}
+.hl{display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vw,30px);aspect-ratio:1.4;background:color-mix(in srgb,var(--p) 8%,var(--card));border:1px solid var(--line);border-radius:var(--radius)}
+.vs{font-size:13px;color:var(--muted);font-weight:500}
+.hbtn{display:flex;gap:10px}
+.hbtn .btn{padding:14px 26px;font-size:16px;font-weight:600}
+.res{height:20px;font-size:14px;font-weight:600}
+</style>
+<div class="board" style="--w:460px;--ar:1.4;--chrome:290px"><div class="hl" id="g"></div><div id="overlay" hidden></div></div>
+<div class="res" id="res"></div>
+<div class="hbtn"><button class="btn" id="lo">▼ Lower</button><button class="btn pri" id="hi">▲ Higher</button></div>
+<p class="hint">Ties keep your streak · aces are high · ↑ / ↓ keys</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const SU = ['♠', '♥', '♦', '♣'], RK = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+const el = G.$('g'), res = G.$('res');
+let deck, cur, streak, busy;
+const html = (k, back) => { const s = SU[k % 4], r = RK[k >> 2], red = s == '♥' || s == '♦'; return `<div class="card${red ? ' red' : ''}${back ? ' back' : ''}"><span class="r">${r}<br>${s}</span><span class="m">${s}</span><span class="r b">${r}<br>${s}</span></div>` };
+function reset() { deck = G.shuffle([...Array(52).keys()]); cur = deck.pop(); streak = 0; busy = false; G.score(0); G.set('left', deck.length); res.textContent = ''; el.innerHTML = html(cur) + '<span class="vs">vs</span>' + html(0, true) }
+async function guess(up) {
+  if (busy) return; busy = true;
+  if (!deck.length) deck = G.shuffle([...Array(52).keys()].filter(k => k != cur));
+  const nx = deck.pop(); G.set('left', deck.length);
+  el.lastElementChild.outerHTML = html(nx); G.sfx('tap');
+  const a = cur >> 2, b = nx >> 2, ok = a == b || (up ? b > a : b < a);
+  await G.sleep(450);
+  if (ok) { if (a != b) streak++; G.score(streak); G.best(streak); res.textContent = a == b ? 'Tie — streak kept' : 'Nice!'; res.style.color = 'var(--g)'; await G.sleep(500); cur = nx; el.innerHTML = html(cur) + '<span class="vs">vs</span>' + html(0, true); busy = false }
+  else { res.textContent = 'Wrong'; res.style.color = 'var(--accent)'; G.vibe(30); await G.sleep(500); G.overlay('Streak over', `You got ${streak} in a row`, reset) }
+}
+G.$('hi').onclick = () => guess(true); G.$('lo').onclick = () => guess(false);
+addEventListener('keydown', e => { if (e.key == 'ArrowUp') { e.preventDefault(); guess(true) } if (e.key == 'ArrowDown') { e.preventDefault(); guess(false) } });
+G.best(); reset();
+</script>
+</body>
+</html>

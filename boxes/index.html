@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boxes · Argun Games</title>
+<meta name="description" content="Close the most boxes to win. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Boxes</b><small>Argun Games</small></div><div class="stats"><span>You<b id="you">0</b></span><span>CPU<b id="cpu">0</b></span></div></header>
+<main class="stage">
+<style>
+#bx{width:100%;height:auto;display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);touch-action:manipulation}
+#bx .ln{stroke:var(--line);stroke-width:7;stroke-linecap:round;transition:stroke .2s}
+#bx .hit{stroke:transparent;stroke-width:26;cursor:pointer}
+#bx g:hover .ln.free{stroke:color-mix(in srgb,var(--fg) 30%,var(--line))}
+#bx .ln.p1{stroke:var(--fg)}
+#bx .ln.p2{stroke:var(--v)}
+#bx .bx{transition:opacity .3s;opacity:0}
+#bx .bx.p1{fill:var(--fg);opacity:.12}
+#bx .bx.p2{fill:var(--v);opacity:.25}
+#bx .dt{fill:var(--fg)}
+#bx .ln.new{animation:grow .3s var(--ease)}
+@keyframes grow{from{stroke-dasharray:0 100}to{stroke-dasharray:100 0}}
+</style>
+<div class="board" style="--w:460px;--chrome:230px"><svg id="bx" viewBox="0 0 300 300"></svg><div id="overlay" hidden></div></div>
+<p class="hint" id="st">Your turn · close a box to go again</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 5, S = 60, O = 30, svg = G.$('bx'), st = G.$('st');
+// lines: horizontal h[r][c] r=0..N, c=0..N-1 ; vertical v[r][c] r=0..N-1, c=0..N
+let L, box, turn, sc;
+const ids = [];
+for (let r = 0; r <= N; r++) for (let c = 0; c < N; c++) ids.push(`h${r}_${c}`);
+for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++) ids.push(`v${r}_${c}`);
+const sides = (r, c) => [`h${r}_${c}`, `h${r + 1}_${c}`, `v${r}_${c}`, `v${r}_${c + 1}`];
+function adj(id) { const t = id[0], [r, c] = id.slice(1).split('_').map(Number); return (t == 'h' ? [[r - 1, c], [r, c]] : [[r, c - 1], [r, c]]).filter(([a, b]) => a >= 0 && a < N && b >= 0 && b < N) }
+const cnt = (r, c) => sides(r, c).filter(s => L[s]).length;
+function build() {
+  let h = '';
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) h += `<rect class="bx" id="b${r}_${c}" x="${O + c * S + 4}" y="${O + r * S + 4}" width="${S - 8}" height="${S - 8}" rx="8"/>`;
+  ids.forEach(id => { const t = id[0], [r, c] = id.slice(1).split('_').map(Number), x1 = O + c * S, y1 = O + r * S, x2 = t == 'h' ? x1 + S : x1, y2 = t == 'h' ? y1 : y1 + S; h += `<g data-id="${id}"><line class="ln free" id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pathLength="100"/><line class="hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></g>` });
+  for (let r = 0; r <= N; r++) for (let c = 0; c <= N; c++) h += `<circle class="dt" cx="${O + c * S}" cy="${O + r * S}" r="5"/>`;
+  svg.innerHTML = h;
+}
+function reset() { L = {}; box = {}; sc = { 1: 0, 2: 0 }; turn = 1; build(); G.set('you', 0); G.set('cpu', 0); st.textContent = 'Your turn · close a box to go again' }
+function take(id, p) {
+  L[id] = p; const e = G.$(id); e.setAttribute('class', `ln p${p} new`);
+  let closed = 0;
+  adj(id).forEach(([r, c]) => { if (cnt(r, c) == 4 && !box[r + '_' + c]) { box[r + '_' + c] = p; G.$(`b${r}_${c}`).setAttribute('class', `bx p${p}`); closed++; sc[p]++ } });
+  G.tone(closed ? 700 : 450, .06, 'triangle', .08); if (closed) G.vibe(10);
+  G.set('you', sc[1]); G.set('cpu', sc[2]);
+  if (Object.keys(L).length == ids.length) { const w = sc[1] > sc[2]; return setTimeout(() => G.overlay(w ? 'You win!' : sc[1] == sc[2] ? 'Draw' : 'CPU wins', `${sc[1]} : ${sc[2]}`, reset), 500) }
+  if (!closed) turn = 3 - p;
+  st.textContent = turn == 1 ? (closed ? 'Box! Go again' : 'Your turn') : 'CPU is thinking…';
+  if (turn == 2) setTimeout(ai, 420);
+}
+function ai() {
+  const free = ids.filter(i => !L[i]);
+  const closing = free.filter(id => adj(id).some(([r, c]) => cnt(r, c) == 3));
+  if (closing.length) return take(G.pick(closing), 2);
+  const safe = free.filter(id => adj(id).every(([r, c]) => cnt(r, c) < 2));
+  if (safe.length) return take(G.pick(safe), 2);
+  // give away the fewest boxes
+  let best = null, bc = 1e9;
+  for (const id of free) { L[id] = 2; let n = 0; const seen = new Set(), q = []; adj(id).forEach(([r, c]) => cnt(r, c) == 3 && q.push([r, c])); while (q.length) { const [r, c] = q.pop(), k = r + '_' + c; if (seen.has(k)) continue; seen.add(k); n++; } delete L[id]; const s = n + Math.random() * .5; if (s < bc) { bc = s; best = id } }
+  take(best, 2);
+}
+svg.addEventListener('click', e => { const g = e.target.closest('g'); if (!g || turn != 1) return; const id = g.dataset.id; if (!L[id]) take(id, 1) });
+reset();
+</script>
+</body>
+</html>

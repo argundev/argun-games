@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hidden · Argun Games</title>
+<meta name="description" content="Remember where the numbers were. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Hidden</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="score">0</b></span><span>Lives<b id="lives">3</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.hdn{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(5,1fr);gap:6px;aspect-ratio:1.6;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.hdn button{border-radius:12px;font-family:var(--mono);font-weight:700;font-size:clamp(16px,4.6vw,24px);transition:background .15s,transform .2s var(--spring),opacity .2s}
+.hdn button.n{background:var(--tile);color:var(--fg);animation:pop .25s var(--spring)}
+.hdn button.cov{background:var(--fg);color:transparent}
+.hdn button.gone{opacity:0;pointer-events:none}
+.hdn button.bad{background:var(--accent);color:#fff}
+</style>
+<div class="board" style="--w:620px;--ar:1.6"><div class="hdn" id="g"></div><div id="overlay" hidden></div></div>
+<p class="hint">Tap the numbers in order from 1 · after the first tap the rest are hidden</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g');
+let k, nx, lives, pos;
+function round() {
+  pos = G.shuffle([...Array(40).keys()]).slice(0, k); nx = 1;
+  el.innerHTML = [...Array(40)].map((_, i) => { const v = pos.indexOf(i); return v >= 0 ? `<button class="n" data-v="${v + 1}">${v + 1}</button>` : '<span></span>' }).join('');
+}
+el.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'); if (!b) return; e.preventDefault();
+  const v = +b.dataset.v;
+  if (v == nx) {
+    if (nx == 1) el.querySelectorAll('button').forEach(x => x != b && x.classList.add('cov'));
+    b.classList.add('gone'); G.tone(400 + nx * 30, .05, 'triangle', .07); nx++;
+    if (nx > k) { G.score(k); G.best(k); k++; setTimeout(round, 500) }
+  } else {
+    b.classList.remove('cov'); b.classList.add('bad'); el.querySelectorAll('.cov').forEach(x => x.classList.remove('cov')); lives--; G.set('lives', lives); G.sfx('bad'); G.vibe(40);
+    if (lives <= 0) return setTimeout(() => G.overlay('Out of lives', `You remembered ${k - 1} numbers`, start), 800);
+    setTimeout(round, 1100);
+  }
+});
+function start() { k = 4; lives = 3; G.score(0); G.set('lives', 3); round() }
+G.best(); el.innerHTML = '<span></span>'.repeat(40); G.overlay('Hidden', 'Starts with 4 numbers. One more each round.', start);
+</script>
+</body>
+</html>

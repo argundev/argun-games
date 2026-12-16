@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cross · Argun Games</title>
+<meta name="description" content="Hop across the busy road. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Cross</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6923"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Tap to hop forward · swipe or arrows to move any direction</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const COLS = 9, S = 40, W = COLS * S, ROWS = 13, H = ROWS * S, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let rows, px, pr, dx, dy, cam, score, halt, alive = false, hopT = 0, idle;
+function makeRow(r) {
+  if (r < 2 || Math.random() < .28) return { road: false, trees: r < 2 ? [] : [...Array(COLS)].map((_, i) => i != 4 && Math.random() < .18) };
+  const d = Math.random() < .5 ? -1 : 1, sp = (45 + Math.random() * 60 + r * 1.4) * d, cars = [], n = 1 + G.rnd(3);
+  let x = Math.random() * W;
+  for (let i = 0; i < n; i++) { const w = (Math.random() < .3 ? 2 : 1.2) * S; cars.push({ x, w }); x += w + S * (1.8 + Math.random() * 3) }
+  return { road: true, sp, cars, col: G.pick(['o', 'y', 'b', 'v', 'p']), span: Math.max(W + 2 * S, x) };
+}
+const row = r => rows[r] || (rows[r] = makeRow(r));
+function reset() { rows = {}; px = dx = 4; pr = dy = 0; cam = 0; score = 0; idle = 0; G.score(0) }
+function move(d) {
+  if (!alive) return;
+  const nx = px + (d == 'left' ? -1 : d == 'right' ? 1 : 0), nr = pr + (d == 'up' ? 1 : d == 'down' ? -1 : 0);
+  if (nx < 0 || nx >= COLS || nr < Math.max(0, Math.floor(cam) - 1)) return;
+  const t = row(nr); if (!t.road && t.trees && t.trees[nx]) return;
+  px = nx; pr = nr; hopT = 1; idle = 0; G.sfx('tap');
+  if (pr > score) G.score(score = pr);
+}
+function tick(dt) {
+  hopT = Math.max(0, hopT - dt * 8); dx += (px - dx) * Math.min(1, dt * 20); dy += (pr - dy) * Math.min(1, dt * 20);
+  const want = Math.max(cam, pr - 4); cam += (want - cam) * Math.min(1, dt * 4);
+  cam += dt * Math.min(.6, score / 120); // slow creep
+  for (let r = Math.floor(cam) - 1; r < cam + ROWS + 1; r++) { const t = row(r); if (t.road) t.cars.forEach(k => { k.x += t.sp * dt; if (t.sp > 0 && k.x > W + S) k.x -= t.span; if (t.sp < 0 && k.x + k.w < -S) k.x += t.span }) }
+  const t = row(pr);
+  if (t.road) for (const k of t.cars) if (px * S + 8 < k.x + k.w && px * S + S - 8 > k.x) return die();
+  if (pr < cam - 1.2) return die();
+  draw();
+}
+function die() { alive = false; halt(); draw(); G.vibe(50); G.best(score); G.overlay('Splat!', `You crossed ${score} rows`, start) }
+const sy = r => H - (r - cam + 1) * S;
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  for (let r = Math.floor(cam) - 1; r < cam + ROWS + 1; r++) {
+    const t = row(r), y = sy(r);
+    if (t.road) {
+      ctx.fillStyle = c.tile; ctx.fillRect(0, y, W, S);
+      t.cars.forEach(k => { G.rr(ctx, k.x, y + 7, k.w, S - 14, 7, c[t.col]); G.rr(ctx, k.x + (t.sp > 0 ? k.w - 12 : 4), y + 11, 8, S - 22, 3, c.card) });
+    } else if (t.trees) t.trees.forEach((tr, i) => tr && G.rr(ctx, i * S + 8, y + 8, S - 16, S - 16, 8, c.g));
+  }
+  const y = sy(dy), j = Math.sin(hopT * Math.PI) * 8;
+  G.av(ctx, dx * S + S / 2, y + S / 2 + 2 - j, S * .34, { look: -Math.PI / 2 });
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+G.dir(null, move);
+G.swipe(cv, move);
+let tapStart = null;
+cv.addEventListener('pointerdown', e => tapStart = { x: e.clientX, y: e.clientY });
+cv.addEventListener('pointerup', e => { if (tapStart && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 12) move('up'); tapStart = null });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Cross', "Don't fall behind — the screen keeps moving.", start);
+</script>
+</body>
+</html>

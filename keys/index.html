@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Keys · Argun Games</title>
+<meta name="description" content="Tap only the dark tiles. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Keys</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Tap the dark tiles from the bottom up · keys D F J K</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, L = 4, LW = W / L, TH = H / 4, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+const NOTES = [262, 294, 330, 349, 392, 440, 494, 523, 587, 659];
+let rows, off, sp, score, halt, alive = false, started, bad = null;
+function reset() { rows = []; for (let i = 0; i < 6; i++) rows.push({ col: G.rnd(L), hit: false }); rows[0].start = true; off = 0; sp = 0; score = 0; started = false; bad = null; G.score(0) }
+const rowY = i => H - TH * (i + 1) + off; // i=0 bottom-most row
+function next() { return rows.findIndex(r => !r.hit) }
+function press(col, y) {
+  if (!alive) return;
+  const i = next(), r = rows[i];
+  if (y != null) { const k = Math.floor((H - y + off) / TH); if (k > i) return; if (rows[k] && rows[k].hit) return }
+  if (r.col == col) { r.hit = true; if (!started) { started = true; sp = 300 } G.tone(NOTES[score % NOTES.length] * (1 + (col % 2) * .25), .15, 'triangle', .1); G.score(++score); sp = Math.min(900, 300 + score * 6) }
+  else { bad = { col, y: rowY(i) }; fail() }
+}
+function fail() { alive = false; halt(); draw(); G.vibe(60); G.best(score); G.overlay('Wrong tile', `${score} tiles`, start) }
+function tick(dt) {
+  off += sp * dt;
+  while (off >= TH) { off -= TH; const r = rows.shift(); if (!r.hit) { rows.unshift(r); off += TH; bad = { col: r.col, y: rowY(0) }; return fail() } rows.push({ col: G.rnd(L), hit: false }) }
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = c.line; for (let i = 1; i < L; i++) ctx.fillRect(i * LW, 0, 1, H);
+  rows.forEach((r, i) => { const y = rowY(i); if (y > H || y + TH < 0) return; G.rr(ctx, r.col * LW + 2, y + 2, LW - 4, TH - 4, 10, r.hit ? c.tile : c.fg); if (r.start && !r.hit) G.text(ctx, 'Start', r.col * LW + LW / 2, y + TH / 2, 15, c.card, 600) });
+  if (bad) { ctx.globalAlpha = .9; G.rr(ctx, bad.col * LW + 2, bad.y + 2, LW - 4, TH - 4, 10, c.accent); ctx.globalAlpha = 1 }
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); const p = G.pos(e, cv, W, H); press(Math.floor(p.x / LW), p.y) });
+addEventListener('keydown', e => { const i = 'dfjk'.indexOf(e.key.toLowerCase()); if (i >= 0 && !e.repeat) press(i) });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Keys', "Miss one or tap white and it's over.", start);
+</script>
+</body>
+</html>

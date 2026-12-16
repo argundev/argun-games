@@ -1,0 +1,28 @@
+.doc{max-width:720px;margin:0 auto;padding:0 clamp(16px,4vw,40px) 80px}
+.doc .top{display:flex;justify-content:space-between;align-items:center;padding:max(22px,env(safe-area-inset-top)) 0 22px}
+.doc .top a.alt{font-size:14px;color:var(--muted)}
+.doc .top a.alt:hover{color:var(--fg)}
+.doc h1{font-size:clamp(36px,7vw,60px);letter-spacing:-.05em;line-height:1;font-weight:650;margin:clamp(24px,6vw,56px) 0 12px}
+.doc .upd{color:var(--muted);font-size:14px;margin-bottom:28px}
+.doc .tldr{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:30px}
+.doc .tldr b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.doc h2{font-size:20px;letter-spacing:-.02em;font-weight:650;margin:34px 0 10px}
+.doc h3{font-size:16px;font-weight:600;margin:20px 0 6px}
+.doc p,.doc li{font-size:15.5px;line-height:1.65;color:color-mix(in srgb,var(--fg) 86%,var(--bg))}
+.doc p+p{margin-top:10px}
+.doc ul,.doc ol{padding-left:22px;margin:8px 0}
+.doc li+li{margin-top:5px}
+.doc a{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.doc a:hover{text-decoration-color:var(--fg)}
+.doc table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+.doc th,.doc td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.doc th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.doc code{font-family:var(--mono);font-size:13px;background:var(--tile);padding:1px 6px;border-radius:6px}
+.doc .scroll{overflow-x:auto}
+.doc footer{margin-top:60px;padding-top:24px;border-top:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;color:var(--muted);font-size:14px}
+.doc footer a{text-decoration:none}
+.doc .top .brand .pad-ico{width:36px;height:36px}
+.doc h1{font-family:var(--head);font-weight:800}
+.doc .tldr{border:2px solid var(--line)}
+.doc .tldr b{color:var(--orange)}
+.doc a{text-decoration-color:color-mix(in srgb,var(--orange) 50%,transparent)}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Recall · Argun Games</title>
+<meta name="description" content="Remember the tiles that flash. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Recall</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="score">0</b></span><span>Lives<b id="lives">3</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>.rc .c{border:0;background:var(--tile);border-radius:var(--cr)}.rc .c.lit{background:var(--b);transform:scale(.96)}.rc .c.ok{background:var(--b);animation:pop .3s var(--spring)}.rc .c.bad{background:var(--accent);animation:shake .3s}.rc .c.miss{background:color-mix(in srgb,var(--b) 35%,var(--tile))}</style>
+<div class="board" style="--w:460px"><div class="cells panel rc" id="g" style="padding:12px"></div><div id="overlay" hidden></div></div>
+<p class="hint" id="st">Watch the tiles, then tap them back in any order</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), st = G.$('st');
+let lvl, lives, n, k, set, found, accept = false;
+async function round() {
+  n = Math.min(7, 3 + Math.floor(lvl / 3)); k = Math.min(n * n - 2, 3 + lvl);
+  el.style.setProperty('--n', n); el.style.setProperty('--gap', Math.max(5, 14 - n) + 'px'); el.style.setProperty('--cr', Math.max(8, 22 - n * 2) + 'px');
+  el.innerHTML = '<button class="c"></button>'.repeat(n * n);
+  set = new Set(G.shuffle([...Array(n * n).keys()]).slice(0, k)); found = new Set(); accept = false; st.textContent = 'Watch…';
+  await G.sleep(500); set.forEach(i => el.children[i].classList.add('lit')); G.tone(660, .1, 'sine', .08);
+  await G.sleep(900 + k * 60); set.forEach(i => el.children[i].classList.remove('lit'));
+  accept = true; st.textContent = `Tap the ${k} tiles`;
+}
+el.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.c'); if (!b || !accept) return; e.preventDefault(); const i = [...el.children].indexOf(b);
+  if (found.has(i)) return;
+  if (set.has(i)) { found.add(i); b.classList.add('ok'); G.tone(500 + found.size * 50, .05, 'triangle', .08); if (found.size == k) { accept = false; lvl++; G.score(lvl); G.best(lvl); st.textContent = 'Nice!'; setTimeout(round, 700) } }
+  else {
+    accept = false; b.classList.add('bad'); lives--; G.set('lives', lives); G.sfx('bad'); G.vibe(40);
+    set.forEach(j => !found.has(j) && el.children[j].classList.add('miss'));
+    if (!lives) return setTimeout(() => G.overlay('Out of lives', `You reached level ${lvl}`, start), 900);
+    st.textContent = 'Oops — try again'; setTimeout(round, 1200);
+  }
+});
+function start() { lvl = 0; lives = 3; G.score(0); G.set('lives', 3); round() }
+el.style.setProperty('--n', 3); el.innerHTML = '<button class="c"></button>'.repeat(9);
+G.best(); G.overlay('Recall', 'More tiles each level. Three lives.', start);
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fit · Argun Games</title>
+<meta name="description" content="Place the pieces, fill rows and columns. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Fit</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.ft{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;aspect-ratio:1;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);touch-action:none}
+.ft i{border-radius:6px;background:var(--tile);transition:background .15s,transform .25s var(--spring)}
+.ft i.on{background:var(--c);animation:pop .25s var(--spring)}
+.ft i.pv{background:color-mix(in srgb,var(--c) 40%,var(--tile))}
+.ft i.clr{transform:scale(0);transition:transform .3s var(--ease) var(--d)}
+.tray{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(100%,460px);height:110px;touch-action:none}
+.tray div{display:grid;place-items:center;border-radius:18px;background:var(--card);border:1px solid var(--line);cursor:grab}
+.pc{display:grid;gap:2px;pointer-events:none}
+.pc i{width:var(--s);height:var(--s);border-radius:4px}
+.pc i.on{background:var(--c)}
+.tray .pc.dim{opacity:.25}
+.fly{position:fixed;z-index:50;pointer-events:none;opacity:.9}
+</style>
+<div class="board" style="--w:440px;--chrome:330px"><div class="ft" id="g"></div><div id="overlay" hidden></div></div>
+<div class="tray" id="tray"></div>
+<p class="hint">Drag pieces onto the board · full rows and columns clear</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 8, el = G.$('g'), tray = G.$('tray');
+el.innerHTML = '<i></i>'.repeat(N * N);
+const cs = [...el.children];
+const SH = ['1', '11', '1,1', '111', '1,1,1', '1111', '1,1,1,1', '11111', '1,1,1,1,1', '11,11', '111,111,111', '10,11', '01,11', '11,10', '11,01', '100,100,111', '001,001,111', '111,100,100', '111,001,001', '111,010', '010,111', '10,11,10', '01,11,01', '110,011', '011,110']
+  .map(s => s.split(',').map(r => [...r].map(Number)));
+const COL = ['o', 'y', 'g', 'b', 'v', 'p'];
+let bd, hand, score, drag = null;
+function deal() { hand = [0, 1, 2].map(() => ({ m: G.pick(SH), c: G.pick(COL) })); paintTray() }
+function paintTray() {
+  tray.innerHTML = hand.map((p, i) => `<div data-i="${i}">${p ? pieceHTML(p, 18, !canAny(p)) : ''}</div>`).join('');
+}
+const pieceHTML = (p, s, dim) => `<div class="pc${dim ? ' dim' : ''}" style="--s:${s}px;--c:var(--${p.c});grid-template-columns:repeat(${p.m[0].length},var(--s))">${p.m.flat().map(v => `<i class="${v ? 'on' : ''}"></i>`).join('')}</div>`;
+const fits = (p, x, y) => p.m.every((r, j) => r.every((v, i) => !v || (x + i >= 0 && x + i < N && y + j >= 0 && y + j < N && !bd[(y + j) * N + x + i])));
+const canAny = p => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (fits(p, x, y)) return true; return false };
+function paint() { cs.forEach((c, i) => { c.className = bd[i] ? 'on' : ''; c.style.setProperty('--c', bd[i] ? `var(--${bd[i]})` : '') }) }
+function reset() { bd = Array(N * N).fill(0); score = 0; G.score(0); paint(); deal() }
+function place(p, x, y) {
+  p.m.forEach((r, j) => r.forEach((v, i) => { if (v) bd[(y + j) * N + x + i] = p.c }));
+  score += p.m.flat().filter(Boolean).length; G.sfx('tap');
+  const rows = [], cols = [];
+  for (let k = 0; k < N; k++) { if ([...Array(N).keys()].every(i => bd[k * N + i])) rows.push(k); if ([...Array(N).keys()].every(i => bd[i * N + k])) cols.push(k) }
+  const clr = new Set(); rows.forEach(r => { for (let i = 0; i < N; i++) clr.add(r * N + i) }); cols.forEach(c => { for (let i = 0; i < N; i++) clr.add(i * N + c) });
+  paint();
+  if (clr.size) {
+    const n = rows.length + cols.length; score += n * 10 * n; G.vibe(20); G.tone(600 + n * 100, .15, 'sine', .1, 1.5);
+    clr.forEach(i => { cs[i].style.setProperty('--d', ((i % N) + (i / N | 0)) * 15 + 'ms'); cs[i].classList.add('clr') });
+    setTimeout(() => { clr.forEach(i => bd[i] = 0); cs.forEach(c => c.classList.remove('clr')); paint(); after() }, 450);
+  } else after();
+  G.score(score);
+}
+function after() {
+  if (hand.every(h => !h)) deal(); else paintTray();
+  if (!hand.some(h => h && canAny(h))) { G.best(score); setTimeout(() => G.overlay('No room left', `Score ${score}`, reset), 400) }
+}
+function target(e) {
+  const r = el.getBoundingClientRect(), cell = (r.width - 16) / N, p = drag.p, lift = e.pointerType == 'touch' ? 70 : 0;
+  const left = e.clientX - p.m[0].length * cell / 2, top = e.clientY - lift - p.m.length * cell / 2;
+  drag.fly.style.left = left + 'px'; drag.fly.style.top = top + 'px';
+  return { x: Math.round((left - r.left - 8) / cell), y: Math.round((top - r.top - 8) / cell), cell };
+}
+function preview(t) { cs.forEach(c => c.classList.remove('pv')); if (!t || !fits(drag.p, t.x, t.y)) return; drag.p.m.forEach((r, j) => r.forEach((v, i) => { if (v) { const c = cs[(t.y + j) * N + t.x + i]; c.classList.add('pv'); c.style.setProperty('--c', `var(--${drag.p.c})`) } })) }
+tray.addEventListener('pointerdown', e => {
+  const d = e.target.closest('[data-i]'); if (!d || !hand[d.dataset.i] || !G.$('overlay').hidden) return; e.preventDefault();
+  const p = hand[d.dataset.i], cell = (el.getBoundingClientRect().width - 16) / N;
+  const fly = document.createElement('div'); fly.className = 'fly'; fly.innerHTML = pieceHTML(p, cell - 3); fly.firstChild.style.gap = '3px'; document.body.append(fly);
+  drag = { p, i: +d.dataset.i, fly }; d.firstChild && (d.firstChild.style.opacity = .2);
+  preview(drag.t = target(e));
+});
+addEventListener('pointermove', e => { if (drag) preview(drag.t = target(e)) });
+addEventListener('pointerup', () => {
+  if (!drag) return; const { p, i, t, fly } = drag; fly.remove(); cs.forEach(c => c.classList.remove('pv')); drag = null;
+  if (t && fits(p, t.x, t.y)) { hand[i] = null; place(p, t.x, t.y) } else paintTray();
+});
+G.best(); reset();
+</script>
+</body>
+</html>

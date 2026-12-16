@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gems · Argun Games</title>
+<meta name="description" content="Swap to match three or more. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Gems</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Moves<b id="mv">30</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.gm{position:relative;aspect-ratio:1;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);touch-action:none;overflow:hidden}
+.gm .in{position:absolute;inset:8px}
+.gm i{position:absolute;width:12.5%;height:12.5%;padding:5px;transition:transform .26s var(--ease);will-change:transform}
+.gm i::before{content:"";display:block;width:100%;height:100%;background:var(--c);transition:transform .2s var(--spring),opacity .2s}
+.gm i[data-k="0"]::before{border-radius:50%}
+.gm i[data-k="1"]::before{border-radius:22%;transform:rotate(45deg) scale(.82)}
+.gm i[data-k="2"]::before{clip-path:polygon(50% 4%,98% 92%,2% 92%)}
+.gm i[data-k="3"]::before{border-radius:24%}
+.gm i[data-k="4"]::before{clip-path:polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%)}
+.gm i[data-k="5"]::before{clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)}
+.gm i.sel::before{transform:scale(1.15)}
+.gm i[data-k="1"].sel::before{transform:rotate(45deg) scale(1)}
+.gm i.out::before{transform:scale(0);opacity:0}
+</style>
+<div class="board" style="--w:460px;--chrome:240px"><div class="gm" id="g"><div class="in" id="in"></div></div><div id="overlay" hidden></div></div>
+<p class="hint">Swipe a gem, or tap two neighbours to swap · 30 moves</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 8, MOVES = 30, inn = G.$('in'), COL = ['o', 'b', 'g', 'y', 'v', 'p'];
+let g, score, moves, busy, sel = null, combo;
+const mk = k => { const e = document.createElement('i'); e.dataset.k = k; e.style.setProperty('--c', `var(--${COL[k]})`); inn.append(e); return e };
+const put = (e, x, y) => { e._x = x; e._y = y; e.style.transform = `translate(${x * 100}%, ${y * 100}%)` };
+function reset() {
+  inn.innerHTML = ''; score = 0; moves = MOVES; busy = false; sel = null; G.score(0); G.set('mv', moves);
+  g = [...Array(N)].map(() => Array(N));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let k; do k = G.rnd(6); while ((x > 1 && g[y][x - 1].dataset.k == k && g[y][x - 2].dataset.k == k) || (y > 1 && g[y - 1][x].dataset.k == k && g[y - 2][x].dataset.k == k)); g[y][x] = mk(k); put(g[y][x], x, y) }
+}
+function matches() {
+  const m = new Set(), k = (x, y) => g[y][x] && g[y][x].dataset.k;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (x < N - 2 && k(x, y) == k(x + 1, y) && k(x, y) == k(x + 2, y)) { let e = x; while (e < N && k(e, y) == k(x, y)) m.add(g[y][e++]) }
+    if (y < N - 2 && k(x, y) == k(x, y + 1) && k(x, y) == k(x, y + 2)) { let e = y; while (e < N && k(x, e) == k(x, y)) m.add(g[e++][x]) }
+  }
+  return m;
+}
+function hasMove() {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+    const X = x + dx, Y = y + dy; if (X >= N || Y >= N) continue;
+    [g[y][x], g[Y][X]] = [g[Y][X], g[y][x]]; const ok = matches().size > 0; [g[y][x], g[Y][X]] = [g[Y][X], g[y][x]]; if (ok) return true;
+  }
+  return false;
+}
+async function swap(a, b) {
+  if (busy) return; busy = true; sel && sel.classList.remove('sel'); sel = null;
+  const ax = a._x, ay = a._y, bx = b._x, by = b._y;
+  g[ay][ax] = b; g[by][bx] = a; put(a, bx, by); put(b, ax, ay); G.sfx('tap');
+  await G.sleep(260);
+  if (!matches().size) { g[ay][ax] = a; g[by][bx] = b; put(a, ax, ay); put(b, bx, by); G.sfx('hit'); await G.sleep(260); busy = false; return }
+  moves--; G.set('mv', moves); combo = 0;
+  await resolve();
+  if (moves <= 0) { G.best(score); G.overlay('Out of moves', `Score ${score}`, reset) }
+  else if (!hasMove()) { G.best(score); G.overlay('No moves left', `Score ${score}`, reset) }
+  busy = false;
+}
+async function resolve() {
+  let m;
+  while ((m = matches()).size) {
+    combo++; score += m.size * 10 * combo; G.score(score); G.tone(500 + combo * 120, .1, 'sine', .1, 1.5); if (combo > 1) G.vibe(10);
+    m.forEach(e => e.classList.add('out')); await G.sleep(200);
+    for (let x = 0; x < N; x++) {
+      const col = []; for (let y = N - 1; y >= 0; y--) { const e = g[y][x]; if (m.has(e)) e.remove(); else col.push(e) }
+      let n = 0; while (col.length < N) { const e = mk(G.rnd(6)); e.style.transition = 'none'; put(e, x, -1 - n++); col.push(e) }
+      col.forEach((e, i) => { g[N - 1 - i][x] = e });
+    }
+    void inn.offsetWidth;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { g[y][x].style.transition = ''; put(g[y][x], x, y) }
+    await G.sleep(300);
+  }
+}
+const at = e => { const r = inn.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * N), y = Math.floor((e.clientY - r.top) / r.height * N); return x >= 0 && x < N && y >= 0 && y < N ? g[y][x] : null };
+let d0 = null;
+inn.addEventListener('pointerdown', e => { if (busy) return; const t = at(e); if (!t) return; d0 = { t, x: e.clientX, y: e.clientY }; e.preventDefault() });
+addEventListener('pointerup', e => {
+  if (!d0) return; const { t } = d0, dx = e.clientX - d0.x, dy = e.clientY - d0.y; d0 = null;
+  if (Math.hypot(dx, dy) > 18) { const X = t._x + (Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0), Y = t._y + (Math.abs(dy) >= Math.abs(dx) ? Math.sign(dy) : 0); if (X >= 0 && X < N && Y >= 0 && Y < N) swap(t, g[Y][X]); return }
+  if (sel && sel != t && Math.abs(sel._x - t._x) + Math.abs(sel._y - t._y) == 1) return swap(sel, t);
+  sel && sel.classList.remove('sel'); sel = sel == t ? null : t; sel && sel.classList.add('sel');
+});
+G.best(); reset();
+</script>
+</body>
+</html>

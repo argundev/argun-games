@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Five · Argun Games</title>
+<meta name="description" content="Five in a row on a big board. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Five</b><small>Argun Games</small></div><div class="stats"><span>You<b id="w">0</b></span><span>Draw<b id="d">0</b></span><span>CPU<b id="l">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:520px;--chrome:230px"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint" id="st">You play dark · get five in a row</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 13, S = 32, PAD = 18, W = PAD * 2 + S * (N - 1), ctx = G.canvas('c', W, W), c = G.c, cv = G.$('c'), st = G.$('st');
+let b, turn, done, last = -1, win = [], hover = -1, first = 2, sc = { w: 0, d: 0, l: 0 }, anim = {};
+const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+const at = (r, k) => r >= 0 && r < N && k >= 0 && k < N ? b[r * N + k] : -1;
+function line(i, p) { const r = i / N | 0, k = i % N; for (const [dr, dc] of DIRS) { const cells = [i]; for (const s of [1, -1]) { let rr = r + dr * s, cc = k + dc * s; while (at(rr, cc) == p) { cells.push(rr * N + cc); rr += dr * s; cc += dc * s } } if (cells.length >= 5) return cells } return null }
+function score(i, p) {
+  const r = i / N | 0, k = i % N; let s = 0;
+  for (const [dr, dc] of DIRS) {
+    let n = 1, open = 0;
+    for (const sg of [1, -1]) { let rr = r + dr * sg, cc = k + dc * sg; while (at(rr, cc) == p) { n++; rr += dr * sg; cc += dc * sg } if (at(rr, cc) == 0) open++ }
+    s += n >= 5 ? 1e6 : n == 4 ? (open == 2 ? 5e4 : open ? 4000 : 0) : n == 3 ? (open == 2 ? 2500 : open ? 300 : 0) : n == 2 ? (open == 2 ? 120 : open ? 20 : 0) : open;
+  }
+  return s;
+}
+function ai() {
+  let best = -1, pick = (N * N) >> 1;
+  for (let i = 0; i < N * N; i++) { if (b[i]) continue; const r = i / N | 0, k = i % N; let near = false; for (let a = -2; a <= 2 && !near; a++) for (let d = -2; d <= 2; d++) if (at(r + a, k + d) > 0) { near = true; break } if (!near) continue; const s = score(i, 2) * 1.1 + score(i, 1) + Math.random() * 10; if (s > best) { best = s; pick = i } }
+  play(pick, 2);
+}
+function play(i, p) {
+  b[i] = p; last = i; anim[i] = performance.now(); G.tone(p == 1 ? 600 : 420, .05, 'triangle', .08);
+  const w = line(i, p);
+  if (w) { win = w; done = true; const k = p == 1 ? 'w' : 'l'; G.set(k, ++sc[k]); setTimeout(() => G.overlay(p == 1 ? 'You win!' : 'CPU wins', 'Five in a row', reset), 900); return }
+  if (b.every(Boolean)) { done = true; G.set('d', ++sc.d); return setTimeout(() => G.overlay('Draw', 'Board is full', reset), 600) }
+  turn = 3 - p; st.textContent = turn == 1 ? 'Your move' : 'CPU is thinking…';
+  if (turn == 2) setTimeout(ai, 380);
+}
+function reset() { b = Array(N * N).fill(0); done = false; win = []; last = -1; anim = {}; first = 3 - first; turn = first; st.textContent = turn == 1 ? 'You play dark · get five in a row' : 'CPU starts…'; if (turn == 2) setTimeout(() => play((N * N) >> 1, 2), 400) }
+const xy = i => [PAD + (i % N) * S, PAD + (i / N | 0) * S];
+function draw() {
+  const now = performance.now();
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, W);
+  ctx.strokeStyle = c.line; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < N; i++) { ctx.moveTo(PAD, PAD + i * S); ctx.lineTo(W - PAD, PAD + i * S); ctx.moveTo(PAD + i * S, PAD); ctx.lineTo(PAD + i * S, W - PAD) }
+  ctx.stroke();
+  [[3, 3], [3, 9], [9, 3], [9, 9], [6, 6]].forEach(([r, k]) => G.dot(ctx, PAD + k * S, PAD + r * S, 3, c.muted));
+  if (hover >= 0 && !b[hover] && turn == 1 && !done) { const [x, y] = xy(hover); ctx.globalAlpha = .25; G.dot(ctx, x, y, S * .4, c.fg); ctx.globalAlpha = 1 }
+  b.forEach((v, i) => { if (!v) return; const [x, y] = xy(i), k = Math.min(1, (now - (anim[i] || 0)) / 200), s = k < 1 ? 1 + Math.sin(k * Math.PI) * .25 : 1; G.dot(ctx, x, y, S * .42 * Math.min(1, k * 2) * s, v == 1 ? c.fg : c.accent) });
+  if (last >= 0) { const [x, y] = xy(last); G.dot(ctx, x, y, 3.5, b[last] == 1 ? c.card : c.fg) }
+  if (win.length) { const [a, z] = [xy(win.reduce((m, i) => Math.min(m, i))), xy(win.reduce((m, i) => Math.max(m, i)))]; const t = Math.min(1, (now - anim[last]) / 400); ctx.strokeStyle = c.g; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t); ctx.stroke() }
+  requestAnimationFrame(draw);
+}
+const cell = e => { const p = G.pos(e, cv, W, W), k = Math.round((p.x - PAD) / S), r = Math.round((p.y - PAD) / S); return r >= 0 && r < N && k >= 0 && k < N ? r * N + k : -1 };
+cv.addEventListener('pointermove', e => hover = cell(e));
+cv.addEventListener('pointerleave', () => hover = -1);
+cv.addEventListener('click', e => { if (done || turn != 1) return; const i = cell(e); if (i >= 0 && !b[i]) play(i, 1) });
+reset(); draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Untangle · Argun Games</title>
+<meta name="description" content="Drag the dots until no lines cross. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Untangle</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="lvl">1</b></span><span>Crossings<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:480px"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Drag the dots around · red lines are crossing</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 400, ctx = G.canvas('c', W, W), c = G.c, cv = G.$('c'), VR = 11;
+let V, E, lvl = +G.store.get('ag-untangle-lvl') || 1, drag = null, done, cross = new Set();
+function build() {
+  const L = 4 + Math.min(5, lvl - 1);
+  let lines, pts, ok;
+  do {
+    lines = [...Array(L)].map(() => { const a = Math.random() * Math.PI, d = (Math.random() - .5) * 2; return { nx: Math.cos(a), ny: Math.sin(a), d } });
+    pts = []; ok = true;
+    for (let i = 0; i < L && ok; i++) for (let j = i + 1; j < L; j++) {
+      const A = lines[i], B = lines[j], det = A.nx * B.ny - A.ny * B.nx; if (Math.abs(det) < .05) { ok = false; break }
+      pts.push({ x: (A.d * B.ny - B.d * A.ny) / det, y: (A.nx * B.d - B.nx * A.d) / det, ls: [i, j] });
+    }
+  } while (!ok);
+  E = [];
+  for (let l = 0; l < L; l++) { const on = pts.map((p, i) => ({ i, t: p.x * -lines[l].ny + p.y * lines[l].nx })).filter(o => pts[o.i].ls.includes(l)).sort((a, b) => a.t - b.t); for (let k = 0; k < on.length - 1; k++) E.push([on[k].i, on[k + 1].i]) }
+  const order = G.shuffle(pts.map((_, i) => i));
+  V = pts.map(() => ({ x: 0, y: 0 })); order.forEach((vi, k) => { const a = k / pts.length * Math.PI * 2 - Math.PI / 2; V[vi] = { x: W / 2 + Math.cos(a) * 160, y: W / 2 + Math.sin(a) * 160, tx: 0, ty: 0 } });
+  done = false; G.set('lvl', lvl); count();
+  if (!cross.size) return build();
+}
+function segX(a, b, c2, d) {
+  const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x));
+  return o(a, b, c2) != o(a, b, d) && o(c2, d, a) != o(c2, d, b) && o(a, b, c2) && o(a, b, d) && o(c2, d, a) && o(c2, d, b);
+}
+function count() {
+  cross = new Set();
+  for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) {
+    const [a, b] = E[i], [p, q] = E[j]; if (a == p || a == q || b == p || b == q) continue;
+    if (segX(V[a], V[b], V[p], V[q])) { cross.add(i); cross.add(j) }
+  }
+  G.set('score', cross.size);
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, W);
+  E.forEach(([a, b], i) => { ctx.strokeStyle = done ? c.g : cross.has(i) ? c.accent : c.fg; ctx.globalAlpha = cross.has(i) || done ? 1 : .55; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(V[a].x, V[a].y); ctx.lineTo(V[b].x, V[b].y); ctx.stroke() });
+  ctx.globalAlpha = 1;
+  V.forEach((v, i) => { G.dot(ctx, v.x, v.y, VR + (drag && drag.i == i ? 3 : 0), done ? c.g : c.b); G.dot(ctx, v.x, v.y, VR - 5, c.card) });
+  requestAnimationFrame(draw);
+}
+cv.addEventListener('pointerdown', e => { if (done) return; const p = G.pos(e, cv, W, W); let best = -1, bd = 28; V.forEach((v, i) => { const d = Math.hypot(v.x - p.x, v.y - p.y); if (d < bd) { bd = d; best = i } }); if (best >= 0) { drag = { i: best }; cv.setPointerCapture(e.pointerId); G.sfx('tap') } });
+cv.addEventListener('pointermove', e => { if (!drag) return; const p = G.pos(e, cv, W, W); V[drag.i].x = Math.max(VR, Math.min(W - VR, p.x)); V[drag.i].y = Math.max(VR, Math.min(W - VR, p.y)); count() });
+cv.addEventListener('pointerup', () => { if (!drag) return; drag = null; if (!cross.size && !done) { done = true; G.best(lvl); lvl++; G.store.set('ag-untangle-lvl', lvl); G.sfx('win'); setTimeout(() => G.overlay('Untangled!', `${V.length} dots, ${E.length} lines`, build, 'Next level'), 500) } });
+G.best(); build(); draw();
+</script>
+</body>
+</html>

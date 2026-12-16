@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maze · Argun Games</title>
+<meta name="description" content="Find your way to the exit. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Maze</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="lvl">1</b></span><span>Time<b id="time">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:460px"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Swipe or use arrows · you glide until the next junction</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 400, ctx = G.canvas('c', W, W), c = G.c, cv = G.$('c');
+let n, S, walls, px, py, dx, dy, lvl = 1, t0, ti, path, queue = [], moving = false, done;
+// walls[i] = bitmask: 1 top, 2 right, 4 bottom, 8 left
+function gen() {
+  n = Math.min(6 + lvl * 2, 24); S = W / n; walls = Array(n * n).fill(15);
+  const seen = new Set([0]), st = [0];
+  while (st.length) {
+    const i = st[st.length - 1], x = i % n, y = i / n | 0;
+    const opts = [[0, -1, 1, 4], [1, 0, 2, 8], [0, 1, 4, 1], [-1, 0, 8, 2]].filter(([a, b]) => { const X = x + a, Y = y + b; return X >= 0 && Y >= 0 && X < n && Y < n && !seen.has(Y * n + X) });
+    if (!opts.length) { st.pop(); continue }
+    const [a, b, w1, w2] = G.pick(opts), j = (y + b) * n + x + a;
+    walls[i] &= ~w1; walls[j] &= ~w2; seen.add(j); st.push(j);
+  }
+  px = py = dx = dy = 0; path = [[0, 0]]; done = false; G.set('lvl', lvl);
+  clearInterval(ti); t0 = Date.now(); G.set('time', 0); ti = setInterval(() => G.set('time', (Date.now() - t0) / 1000 | 0), 500);
+}
+const open = (x, y, d) => !(walls[y * n + x] & { up: 1, right: 2, down: 4, left: 8 }[d]);
+const D = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
+const exits = (x, y) => Object.keys(D).filter(d => open(x, y, d));
+function go(d) {
+  if (done) return; if (moving) { queue = [d]; return }
+  if (!open(px, py, d)) { G.sfx('hit'); return }
+  const back = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  let x = px, y = py, cur = d;
+  const steps = [];
+  while (open(x, y, cur)) {
+    x += D[cur][0]; y += D[cur][1]; steps.push([x, y]);
+    if (x == n - 1 && y == n - 1) break;
+    const ex = exits(x, y).filter(e => e != back[cur]);
+    if (ex.length != 1) break; cur = ex[0];
+  }
+  moving = true; G.sfx('tap');
+  (function step() {
+    if (!steps.length) { moving = false; if (queue.length) go(queue.shift()); return }
+    [px, py] = steps.shift(); path.push([px, py]);
+    if (px == n - 1 && py == n - 1) { win(); moving = false; return }
+    setTimeout(step, 45);
+  })();
+}
+function win() { done = true; clearInterval(ti); G.best(lvl); G.sfx('win'); lvl++; setTimeout(() => G.overlay('Escaped!', `${(Date.now() - t0) / 1000 | 0}s`, gen, 'Next maze'), 400) }
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, W);
+  const pad = 2;
+  G.rr(ctx, (n - 1) * S + S * .2, (n - 1) * S + S * .2, S * .6, S * .6, S * .15, c.accent);
+  ctx.strokeStyle = c.b; ctx.globalAlpha = .3; ctx.lineWidth = S * .28; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); path.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * S + S / 2, y * S + S / 2)); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = c.fg; ctx.lineWidth = Math.max(2, S * .1); ctx.lineCap = 'round'; ctx.beginPath();
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const w = walls[y * n + x], X = x * S, Y = y * S;
+    if (w & 1) { ctx.moveTo(X, Y); ctx.lineTo(X + S, Y) } if (w & 8) { ctx.moveTo(X, Y); ctx.lineTo(X, Y + S) }
+    if (x == n - 1 && w & 2) { ctx.moveTo(X + S, Y); ctx.lineTo(X + S, Y + S) } if (y == n - 1 && w & 4) { ctx.moveTo(X, Y + S); ctx.lineTo(X + S, Y + S) }
+  }
+  ctx.stroke();
+  dx += (px - dx) * .45; dy += (py - dy) * .45;
+  G.dot(ctx, dx * S + S / 2, dy * S + S / 2, S * .3, c.b);
+  requestAnimationFrame(draw);
+}
+G.dir(cv, go); cv.dataset.noscroll = '';
+G.best(); gen(); draw();
+</script>
+</body>
+</html>

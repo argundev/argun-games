@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hands · Argun Games</title>
+<meta name="description" content="Rock, paper, scissors against a CPU that learns. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Hands</b><small>Argun Games</small></div><div class="stats"><span>You<b id="w">0</b></span><span>Draw<b id="d">0</b></span><span>CPU<b id="l">0</b></span></div></header>
+<main class="stage">
+<style>
+.hd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;aspect-ratio:1.3;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.duel{display:flex;align-items:center;gap:clamp(16px,6vw,40px)}
+.duel div{width:clamp(80px,24vw,110px);aspect-ratio:1;border-radius:28px;background:var(--tile);display:grid;place-items:center;font-size:clamp(40px,12vw,56px)}
+.duel div.shake{animation:sh .5s ease}
+.duel div.win{background:color-mix(in srgb,var(--g) 30%,var(--tile))}
+.duel div.lose{background:color-mix(in srgb,var(--accent) 22%,var(--tile))}
+@keyframes sh{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(-12px)}50%{transform:translateY(4px)}}
+.vs{font-size:13px;color:var(--muted)}
+.res{font-size:20px;font-weight:700;min-height:28px}
+.ch{display:flex;gap:10px}
+.ch button{width:84px;height:84px;border-radius:24px;background:var(--card);border:1px solid var(--line);font-size:36px;transition:transform .2s var(--spring),border-color .2s}
+.ch button:hover{border-color:var(--fg);transform:translateY(-3px)}
+.ch button:active{transform:scale(.92)}
+.ch small{display:block;font-size:11px;color:var(--muted);margin-top:-4px}
+</style>
+<div class="board" style="--w:460px;--ar:1.3;--chrome:300px"><div class="hd"><div class="duel"><div id="you">✊</div><span class="vs">vs</span><div id="cpu">✊</div></div><div class="res" id="res">Make your move</div></div><div id="overlay" hidden></div></div>
+<div class="ch" id="ch"><button data-m="0">✊<small>Rock</small></button><button data-m="1">✋<small>Paper</small></button><button data-m="2">✌️<small>Scissors</small></button></div>
+<p class="hint">First to 5 wins the match · the CPU studies your habits · keys 1 2 3</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const E = ['✊', '✋', '✌️'], N = ['Rock', 'Paper', 'Scissors'];
+let sc, hist, busy, T;
+function predict() {
+  if (hist.length < 3) return G.rnd(3);
+  const last = hist[hist.length - 1], cnt = [0, 0, 0];
+  for (let i = 0; i < hist.length - 1; i++) if (hist[i] == last) cnt[hist[i + 1]] += 1 + i / hist.length;
+  const guess = cnt.indexOf(Math.max(...cnt));
+  return Math.random() < .25 ? G.rnd(3) : (guess + 1) % 3;
+}
+async function play(m) {
+  if (busy) return; busy = true;
+  const you = G.$('you'), cpu = G.$('cpu'); you.className = cpu.className = ''; you.textContent = cpu.textContent = '✊';
+  void you.offsetWidth; you.classList.add('shake'); cpu.classList.add('shake'); G.$('res').textContent = '…';
+  await G.sleep(520);
+  const c = predict(); hist.push(m);
+  you.textContent = E[m]; cpu.textContent = E[c]; you.classList.remove('shake'); cpu.classList.remove('shake');
+  const r = (m - c + 3) % 3; // 1 win, 2 lose
+  if (r == 1) { sc.w++; you.classList.add('win'); cpu.classList.add('lose'); G.$('res').textContent = `${N[m]} beats ${N[c]}`; G.sfx('score') }
+  else if (r == 2) { sc.l++; you.classList.add('lose'); cpu.classList.add('win'); G.$('res').textContent = `${N[c]} beats ${N[m]}`; G.sfx('bad') }
+  else { sc.d++; G.$('res').textContent = 'Draw'; G.sfx('tap') }
+  G.set('w', sc.w); G.set('d', sc.d); G.set('l', sc.l); busy = false;
+  if (sc.w == 5 || sc.l == 5) { busy = true; const w = sc.w == 5; setTimeout(() => G.overlay(w ? 'You win the match!' : 'CPU wins the match', `${sc.w} : ${sc.l}`, reset), 600) }
+}
+function reset() { sc = { w: 0, d: 0, l: 0 }; hist = hist && hist.length ? hist : []; busy = false; ['w', 'd', 'l'].forEach(k => G.set(k, 0)); G.$('res').textContent = 'Make your move'; G.$('you').className = G.$('cpu').className = '' }
+G.$('ch').onclick = e => { const b = e.target.closest('button'); if (b) play(+b.dataset.m) };
+addEventListener('keydown', e => { const i = '123'.indexOf(e.key); if (i >= 0) play(i) });
+reset();
+</script>
+</body>
+</html>

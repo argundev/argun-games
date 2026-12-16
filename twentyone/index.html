@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Twenty-One · Argun Games</title>
+<meta name="description" content="Beat the dealer without going bust. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Twenty-One</b><small>Argun Games</small></div><div class="stats"><span>Chips<b id="score">100</b></span><span>Bet<b id="bet">10</b></span><span>Best<b id="best">100</b></span></div></header>
+<main class="stage">
+<style>.card{position:relative;width:clamp(96px,26vw,140px);aspect-ratio:5/7;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:0 14px 30px -18px rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px;font-weight:700;animation:deal .45s var(--spring) both}
+.card.red{color:var(--accent)}
+.card .r{font-size:clamp(18px,5vw,24px);line-height:1}
+.card .m{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(34px,10vw,52px)}
+.card .r.b{align-self:flex-end;transform:rotate(180deg)}
+.card.back{background:repeating-linear-gradient(45deg,var(--fg) 0 6px,color-mix(in srgb,var(--fg) 80%,var(--bg)) 6px 12px);border-color:var(--fg)}
+.card.back *{display:none}
+@keyframes deal{from{transform:translateY(-30px) rotate(-6deg);opacity:0}}
+.tb{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1.05;padding:18px 14px;background:color-mix(in srgb,var(--g) 10%,var(--card));border:1px solid var(--line);border-radius:var(--radius)}
+.hand{display:flex;justify-content:center;min-height:calc(clamp(96px,26vw,140px) * 1.4 * .62)}
+.hand .card{width:clamp(66px,17vw,92px);margin-left:-22px}
+.hand .card:first-child{margin-left:0}
+.hand .card .m{font-size:clamp(24px,7vw,36px)}
+.lab{text-align:center;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0}
+.lab b{font-family:var(--mono);color:var(--fg);font-size:15px;margin-left:6px}
+.msg{text-align:center;font-weight:700;font-size:18px;min-height:26px}
+</style>
+<div class="board" style="--w:460px;--ar:1.05;--chrome:270px"><div class="tb" id="g"><div><div class="lab">Dealer<b id="ds"></b></div><div class="hand" id="dh"></div></div><div class="msg" id="msg"></div><div><div class="hand" id="ph"></div><div class="lab">You<b id="ps"></b></div></div></div><div id="overlay" hidden></div></div>
+<div class="row" id="betrow"><button class="btn" data-b="10">Bet 10</button><button class="btn" data-b="25">Bet 25</button><button class="btn" data-b="50">Bet 50</button><button class="btn pri" id="deal">Deal</button></div>
+<div class="row" id="playrow" hidden><button class="btn" id="hit">Hit</button><button class="btn pri" id="stand">Stand</button><button class="btn" id="dbl">Double</button></div>
+<p class="hint">Dealer stands on 17 · blackjack pays 3:2 · H / S / D keys</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const SU = ['♠', '♥', '♦', '♣'], RK = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+let deck, ph, dh, chips = +G.store.get('ag-21-chips') || 100, bet = 10, playing = false, hide = true;
+const $ = G.$, card = (k, back) => { const s = SU[k % 4], r = RK[(k >> 2) % 13], red = s == '♥' || s == '♦'; return `<div class="card${red ? ' red' : ''}${back ? ' back' : ''}"><span class="r">${r}<br>${s}</span><span class="m">${s}</span></div>` };
+const val = h => { let t = 0, a = 0; h.forEach(k => { const r = (k >> 2) % 13; t += r == 0 ? 11 : Math.min(10, r + 1); if (r == 0) a++ }); while (t > 21 && a--) t -= 10; return t };
+const draw1 = () => { if (deck.length < 15) deck = G.shuffle([...Array(52 * 4).keys()].map(k => k % 52)); return deck.pop() };
+function show() {
+  $('ph').innerHTML = ph.map(k => card(k)).join(''); $('dh').innerHTML = dh.map((k, i) => card(k, i == 1 && hide)).join('');
+  $('ps').textContent = ph.length ? val(ph) : ''; $('ds').textContent = dh.length ? (hide ? val([dh[0]]) : val(dh)) : '';
+}
+function setChips(n) { chips = n; G.store.set('ag-21-chips', chips); G.set('score', chips); G.best(chips) }
+function setBet(b) { bet = Math.min(b, chips); G.set('bet', bet); document.querySelectorAll('[data-b]').forEach(x => x.classList.toggle('on', +x.dataset.b == b)) }
+async function deal() {
+  if (playing || chips <= 0) return; playing = true; hide = true; $('msg').textContent = '';
+  setChips(chips - bet); ph = []; dh = []; show();
+  for (const h of [ph, dh, ph, dh]) { h.push(draw1()); show(); G.sfx('tap'); await G.sleep(260) }
+  $('betrow').hidden = true; $('playrow').hidden = false; $('dbl').disabled = chips < bet;
+  if (val(ph) == 21) return finish();
+}
+async function hit() { if (!playing) return; ph.push(draw1()); show(); G.sfx('tap'); $('dbl').disabled = true; if (val(ph) > 21) finish(); else if (val(ph) == 21) finish() }
+async function dbl() { if (!playing || ph.length != 2 || chips < bet) return; setChips(chips - bet); bet *= 2; G.set('bet', bet); ph.push(draw1()); show(); await G.sleep(300); finish() }
+async function finish() {
+  $('playrow').hidden = true; hide = false; show(); await G.sleep(400);
+  const p = val(ph), bj = p == 21 && ph.length == 2;
+  if (p <= 21 && !bj) while (val(dh) < 17) { dh.push(draw1()); show(); G.sfx('tap'); await G.sleep(420) }
+  const d = val(dh), dbj = d == 21 && dh.length == 2;
+  let win = 0, m;
+  if (p > 21) m = 'Bust';
+  else if (bj && !dbj) { win = bet * 2.5; m = 'Blackjack!' }
+  else if (d > 21) { win = bet * 2; m = 'Dealer busts — you win' }
+  else if (p > d) { win = bet * 2; m = 'You win' }
+  else if (p == d) { win = bet; m = 'Push' }
+  else m = 'Dealer wins';
+  $('msg').textContent = m; $('msg').style.color = win > bet ? 'var(--g)' : win ? 'var(--fg)' : 'var(--accent)';
+  win > bet ? G.sfx('win') : !win && G.sfx('bad');
+  setChips(chips + Math.round(win)); playing = false;
+  const base = [10, 25, 50].includes(bet) ? bet : bet / 2; setBet(base);
+  if (chips <= 0) { setTimeout(() => G.overlay('Out of chips', 'The house always wins… eventually.', () => { setChips(100); setBet(10); $('betrow').hidden = false }, 'Start over'), 800); return }
+  $('betrow').hidden = false;
+}
+document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => !playing && setBet(+b.dataset.b));
+$('deal').onclick = deal; $('hit').onclick = hit; $('stand').onclick = finish; $('dbl').onclick = dbl;
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k == 'h') hit(); else if (k == 's' && playing) finish(); else if (k == 'd') playing ? dbl() : deal(); else if (k == 'enter' && !playing) deal() });
+deck = []; ph = []; dh = []; setChips(chips || 100); setBet(10); show();
+</script>
+</body>
+</html>

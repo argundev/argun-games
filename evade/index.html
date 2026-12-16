@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Evade · Argun Games</title>
+<meta name="description" content="Drag to dodge the bouncing balls. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Evade</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:420px;--ar:.75"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Drag anywhere — your dot moves with your finger · grab stars for +5</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 480, PR = 9, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c'), keys = G.keys();
+let p, foes, star, el, score, halt, alive = false, last = null, add, fx = [];
+function foe() { let x, y; do { x = 20 + Math.random() * (W - 40); y = 20 + Math.random() * (H - 40) } while (Math.hypot(x - p.x, y - p.y) < 120); const a = Math.random() * 7, v = 90 + Math.random() * 60 + el * 1.5; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 8 + Math.random() * 10, born: 0 } }
+function placeStar() { star = { x: 30 + Math.random() * (W - 60), y: 30 + Math.random() * (H - 60), t: 0 } }
+function reset() { p = { x: W / 2, y: H / 2 }; el = 0; score = 0; add = 4; foes = []; fx = []; for (let i = 0; i < 3; i++) foes.push(foe()); placeStar(); G.score(0) }
+function tick(dt) {
+  el += dt; const s = Math.floor(el); if (s > score - (score - Math.floor(el) > 0 ? 0 : 0)) { }
+  if (keys.arrowleft || keys.a) p.x -= 260 * dt; if (keys.arrowright || keys.d) p.x += 260 * dt; if (keys.arrowup || keys.w) p.y -= 260 * dt; if (keys.arrowdown || keys.s) p.y += 260 * dt;
+  p.x = Math.max(PR, Math.min(W - PR, p.x)); p.y = Math.max(PR, Math.min(H - PR, p.y));
+  if ((add -= dt) <= 0) { foes.push(foe()); add = Math.max(2.5, 5 - el / 30) }
+  for (const f of foes) {
+    f.born += dt; f.x += f.vx * dt; f.y += f.vy * dt;
+    if (f.x < f.r || f.x > W - f.r) { f.vx = -f.vx; f.x = Math.max(f.r, Math.min(W - f.r, f.x)) }
+    if (f.y < f.r || f.y > H - f.r) { f.vy = -f.vy; f.y = Math.max(f.r, Math.min(H - f.r, f.y)) }
+    if (f.born > .8 && Math.hypot(f.x - p.x, f.y - p.y) < f.r + PR - 2) return die();
+  }
+  star.t += dt; if (Math.hypot(star.x - p.x, star.y - p.y) < PR + 12) { score += 5; fx.push({ x: star.x, y: star.y, l: 1 }); G.sfx('pop'); placeStar() }
+  const sc = Math.floor(el) + score - Math.floor(el - dt) * 0; G.set('score', total());
+  fx = fx.filter(f => (f.l -= dt * 2) > 0);
+  draw();
+}
+const total = () => Math.floor(el) + score;
+function die() { alive = false; halt(); draw(); G.vibe(60); G.best(total()); G.overlay('Caught', `Score ${total()}`, start) }
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  G.text(ctx, total(), W / 2, H / 2, 110, c.tile, 700);
+  const sr = 10 + Math.sin(star.t * 6) * 1.5; ctx.save(); ctx.translate(star.x, star.y); ctx.rotate(star.t); ctx.fillStyle = c.y; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, r = i % 2 ? sr * .45 : sr; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) } ctx.fill(); ctx.restore();
+  foes.forEach(f => { ctx.globalAlpha = f.born < .8 ? .3 + .3 * Math.sin(f.born * 25) : 1; G.dot(ctx, f.x, f.y, f.r, c.accent) }); ctx.globalAlpha = 1;
+  fx.forEach(f => { ctx.globalAlpha = f.l; G.text(ctx, '+5', f.x, f.y - (1 - f.l) * 30, 16, c.y, 700) }); ctx.globalAlpha = 1;
+  G.av(ctx, p.x, p.y + 1, PR * 1.2, { mood: 'saskin' }); ctx.strokeStyle = c.fg; ctx.globalAlpha = .2; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, PR + 6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { last = G.pos(e, cv, W, H); if (e.pointerType == 'mouse') { p.x = last.x; p.y = last.y } cv.setPointerCapture(e.pointerId) });
+cv.addEventListener('pointermove', e => { const q = G.pos(e, cv, W, H); if (e.pointerType == 'mouse' && !e.buttons) { p.x = q.x; p.y = q.y; return } if (!last) return; p.x += q.x - last.x; p.y += q.y - last.y; last = q });
+addEventListener('pointerup', () => last = null);
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Evade', 'New balls blink before they become dangerous.', start);
+</script>
+</body>
+</html>

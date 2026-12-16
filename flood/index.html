@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flood · Argun Games</title>
+<meta name="description" content="Fill the board with one colour. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Flood</b><small>Argun Games</small></div><div class="stats"><span>Moves<b id="score">0</b></span><span>Limit<b id="lim">25</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<style>.sw{width:52px;height:52px;border-radius:50%;background:var(--c);transition:transform .2s var(--spring),box-shadow .2s}.sw:hover{transform:scale(1.08)}.sw:active{transform:scale(.9)}.sw.cur{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--fg)}@media(max-width:420px){.sw{width:44px;height:44px}}</style>
+<div class="board" style="--w:440px;--chrome:280px"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<div class="row" id="pal"></div>
+<p class="hint">Flood spreads from the top-left corner · keys 1–6 work too</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 14, S = 30, W = N * S, LIM = 25, ctx = G.canvas('c', W, W), c = G.c, pal = G.$('pal');
+const K = ['o', 'y', 'g', 'b', 'v', 'p'];
+let g, moves, owned, wave = [], done, t = 0;
+pal.innerHTML = K.map((k, i) => `<button class="sw" data-i="${i}" style="--c:var(--${k})" aria-label="${k}"></button>`).join('');
+function region() { const s = new Set([0]), q = [0], col = g[0]; while (q.length) { const i = q.pop(), r = i / N | 0, cc = i % N; [[r - 1, cc], [r + 1, cc], [r, cc - 1], [r, cc + 1]].forEach(([a, b]) => { const j = a * N + b; if (a >= 0 && a < N && b >= 0 && b < N && !s.has(j) && g[j] == col) { s.add(j); q.push(j) } }) } return s }
+function reset() { g = [...Array(N * N)].map(() => G.rnd(6)); moves = 0; done = false; G.score(0); owned = region(); wave = []; paintPal(); draw() }
+function paintPal() { pal.querySelectorAll('.sw').forEach((b, i) => b.classList.toggle('cur', i == g[0])) }
+function pick(k) {
+  if (done || k == g[0]) return;
+  const before = owned; owned.forEach(i => g[i] = k); owned = region();
+  const now = performance.now(); wave = [...owned].map(i => ({ i, t: now + ((i / N | 0) + (i % N)) * 18, fresh: !before.has(i) }));
+  G.score(++moves); G.sfx('tap'); paintPal();
+  if (owned.size == N * N) { done = true; G.best(moves, true); setTimeout(() => G.overlay('Flooded!', `${moves} moves`, reset), 700) }
+  else if (moves >= LIM) { done = true; setTimeout(() => G.overlay('Out of moves', `${Math.round(owned.size / N / N * 100)}% filled`, reset), 500) }
+}
+function draw() {
+  const now = performance.now(); ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, W);
+  const wm = new Map(wave.map(w => [w.i, w]));
+  for (let i = 0; i < N * N; i++) {
+    const x = (i % N) * S, y = (i / N | 0) * S, w = wm.get(i); let s = 1;
+    if (w) { const k = Math.max(0, Math.min(1, (now - w.t) / 220)); s = 1 - Math.sin(k * Math.PI) * .25 }
+    G.rr(ctx, x + S / 2 - (S - 2) * s / 2, y + S / 2 - (S - 2) * s / 2, (S - 2) * s, (S - 2) * s, 5, c[K[g[i]]]);
+  }
+  requestAnimationFrame(draw);
+}
+pal.onclick = e => { const b = e.target.closest('.sw'); if (b) pick(+b.dataset.i) };
+addEventListener('keydown', e => { const i = '123456'.indexOf(e.key); if (i >= 0) pick(i) });
+G.set('lim', LIM); G.best(null, true); reset();
+</script>
+</body>
+</html>

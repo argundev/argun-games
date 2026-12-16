@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lights · Argun Games</title>
+<meta name="description" content="Turn every light off. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Lights</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="lvl">1</b></span><span>Moves<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>.lt .c{border-radius:50%;background:var(--tile);border:0;transition:background .25s,transform .25s var(--spring),box-shadow .25s}.lt .c.on{background:var(--y);box-shadow:0 0 0 6px color-mix(in srgb,var(--y) 18%,transparent),0 0 30px color-mix(in srgb,var(--y) 50%,transparent)}</style>
+<div class="board" style="--w:440px;--chrome:270px"><div class="cells panel lt" id="g" style="--n:5;--gap:clamp(8px,2.4vw,14px);padding:clamp(12px,3vw,20px)"></div><div id="overlay" hidden></div></div>
+<div class="row"><button class="btn" id="re">Restart level</button></div>
+<p class="hint">Tapping a light flips it and its four neighbours</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 5, el = G.$('g');
+el.innerHTML = '<button class="c"></button>'.repeat(N * N);
+const cs = [...el.children];
+let on, start0, lvl = +G.store.get('ag-lights-lvl') || 1, moves = 0, busy = false;
+const nb = i => [i, i - N, i + N, i % N ? i - 1 : -1, i % N < N - 1 ? i + 1 : -1].filter(j => j >= 0 && j < N * N);
+const flip = i => nb(i).forEach(j => on[j] ^= 1);
+const paint = () => cs.forEach((c, i) => c.classList.toggle('on', !!on[i]));
+function build() {
+  on = Array(N * N).fill(0); const k = Math.min(3 + lvl, 18);
+  do { on.fill(0); G.shuffle([...Array(N * N).keys()]).slice(0, k).forEach(flip) } while (!on.some(Boolean));
+  start0 = on.slice(); moves = 0; G.score(0); G.set('lvl', lvl); paint();
+}
+cs.forEach((c, i) => c.onclick = () => {
+  if (busy) return; flip(i); paint(); G.score(++moves); G.sfx('tap');
+  if (!on.some(Boolean)) { busy = true; G.best(lvl); lvl++; G.store.set('ag-lights-lvl', lvl); setTimeout(() => G.overlay('Lights out!', `Solved in ${moves} moves`, () => { busy = false; build() }, 'Next level'), 400) }
+});
+G.$('re').onclick = () => { on = start0.slice(); moves = 0; G.score(0); paint() };
+G.best(); build();
+</script>
+</body>
+</html>

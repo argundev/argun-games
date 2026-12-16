@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rocks · Argun Games</title>
+<meta name="description" content="Spin, shoot and survive the rock storm. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Rocks</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Lives<b id="lives">3</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:420px;--ar:.75"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Hold anywhere to aim &amp; fire · or ← → to turn and space to fire</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 480, CX = W / 2, CY = H / 2, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c'), keys = G.keys();
+let ang, target, shots, rocks, parts, score, lives, cool, spawnT, el, halt, firing = false, inv = 0, alive = false;
+const SZ = [0, 11, 19, 30];
+function rock(x, y, s, vx, vy) { const n = 9; return { x, y, s, r: SZ[s], vx, vy, rot: 0, vr: (Math.random() - .5) * 2, pts: [...Array(n)].map(() => .75 + Math.random() * .35) } }
+function reset() { ang = -Math.PI / 2; target = null; shots = []; rocks = []; parts = []; score = 0; lives = 3; cool = 0; spawnT = .5; el = 0; inv = 1; G.score(0); G.set('lives', 3) }
+function spawn() {
+  const side = G.rnd(4), x = side == 0 ? -30 : side == 1 ? W + 30 : Math.random() * W, y = side == 2 ? -30 : side == 3 ? H + 30 : Math.random() * H;
+  const a = Math.atan2(CY - y, CX - x) + (Math.random() - .5) * .9, v = 40 + el * 1.4 + Math.random() * 40;
+  rocks.push(rock(x, y, Math.random() < .6 ? 3 : 2, Math.cos(a) * v, Math.sin(a) * v));
+}
+function boom(x, y, col, n = 12) { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 40 + Math.random() * 180; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col }) } }
+function tick(dt) {
+  el += dt; inv = Math.max(0, inv - dt); cool -= dt;
+  if (keys.arrowleft || keys.a) { ang -= 4.5 * dt; target = null }
+  if (keys.arrowright || keys.d) { ang += 4.5 * dt; target = null }
+  if (target != null) { const d = Math.atan2(Math.sin(target - ang), Math.cos(target - ang)); ang += Math.sign(d) * Math.min(Math.abs(d), 10 * dt) }
+  if ((firing || keys[' ']) && cool <= 0) { cool = .17; shots.push({ x: CX + Math.cos(ang) * 16, y: CY + Math.sin(ang) * 16, vx: Math.cos(ang) * 480, vy: Math.sin(ang) * 480, l: .9 }); G.tone(900, .03, 'square', .02) }
+  if ((spawnT -= dt) <= 0) { spawnT = Math.max(.7, 2.4 - el * .03); spawn() }
+  shots = shots.filter(s => { s.x += s.vx * dt; s.y += s.vy * dt; return (s.l -= dt) > 0 && !s.hit });
+  const born = [];
+  for (const r of rocks) {
+    r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.vr * dt;
+    if (r.x < -40) r.x = W + 40; if (r.x > W + 40) r.x = -40; if (r.y < -40) r.y = H + 40; if (r.y > H + 40) r.y = -40;
+    for (const s of shots) if (!s.hit && Math.hypot(s.x - r.x, s.y - r.y) < r.r) {
+      s.hit = 1; r.dead = 1; score += 4 - r.s; G.score(score); G.sfx('pop'); boom(r.x, r.y, c.fg, 6 + r.s * 3);
+      if (r.s > 1) for (const k of [-1, 1]) { const a = Math.atan2(r.vy, r.vx) + k * (.5 + Math.random() * .5), v = Math.hypot(r.vx, r.vy) * 1.25; born.push(rock(r.x, r.y, r.s - 1, Math.cos(a) * v, Math.sin(a) * v)) }
+      break;
+    }
+    if (!r.dead && inv <= 0 && Math.hypot(r.x - CX, r.y - CY) < r.r + 10) { r.dead = 1; lives--; inv = 2; G.set('lives', Math.max(0, lives)); G.sfx('bad'); G.vibe(50); boom(CX, CY, c.accent, 20) }
+  }
+  rocks = rocks.filter(r => !r.dead).concat(born);
+  parts = parts.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; return (p.l -= dt * 1.6) > 0 });
+  if (lives <= 0) { alive = false; firing = false; halt(); draw(); G.best(score); return G.overlay('Destroyed', `Score ${score}`, start) }
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = c.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(CX, CY, 60, 0, 7); ctx.stroke();
+  rocks.forEach(r => { ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot); ctx.fillStyle = c.tile; ctx.strokeStyle = c.fg; ctx.lineWidth = 2; ctx.beginPath(); r.pts.forEach((k, i) => { const a = i / r.pts.length * Math.PI * 2; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r.r * k, Math.sin(a) * r.r * k) }); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore() });
+  shots.forEach(s => G.dot(ctx, s.x, s.y, 2.5, c.accent));
+  parts.forEach(p => { ctx.globalAlpha = p.l; G.dot(ctx, p.x, p.y, 2, p.col) }); ctx.globalAlpha = 1;
+  if (!(inv > 0 && Math.floor(inv * 10) % 2)) { ctx.save(); ctx.translate(CX, CY); ctx.rotate(ang); ctx.fillStyle = c.fg; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, 10); ctx.lineTo(-5, 0); ctx.lineTo(-10, -10); ctx.closePath(); ctx.fill(); ctx.restore() }
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+const aim = e => { const p = G.pos(e, cv, W, H); target = Math.atan2(p.y - CY, p.x - CX) };
+cv.addEventListener('pointerdown', e => { e.preventDefault(); aim(e); firing = true });
+cv.addEventListener('pointermove', e => { if (firing || e.pointerType == 'mouse') aim(e) });
+addEventListener('pointerup', () => firing = false);
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Rocks', 'Big rocks split into smaller, faster ones.', start);
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Binary · Argun Games</title>
+<meta name="description" content="Fill the grid with suns and moons by the rules. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Binary</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="lvl">1</b></span><span>Time<b id="time">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.bn .c{border:0;background:var(--tile);border-radius:12px;font-size:0}
+.bn .c::after{content:"";width:58%;height:58%;border-radius:50%;transform:scale(0);transition:transform .2s var(--spring)}
+.bn .c.v0::after{background:var(--y);transform:scale(1)}
+.bn .c.v1::after{background:var(--b);transform:scale(1);border-radius:30%}
+.bn .c.fix{background:color-mix(in srgb,var(--fg) 8%,var(--tile));cursor:default}
+.bn .c.fix::after{box-shadow:inset 0 0 0 3px color-mix(in srgb,#000 15%,transparent)}
+.bn .c.bad{background:color-mix(in srgb,var(--accent) 30%,var(--tile))}
+.bn.win .c{animation:pop .4s var(--spring)}
+</style>
+<div class="board" style="--w:440px;--chrome:250px"><div class="cells panel bn" id="g" style="--n:6;--gap:6px;padding:10px"></div><div id="overlay" hidden></div></div>
+<p class="hint">Tap to cycle ● / ■ · no three in a row · equal counts in every row and column · no identical rows</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g');
+let n, sol, cur, fix, lvl = +G.store.get('ag-binary-lvl') || 1, t0, ti, done;
+function okLine(a) { for (let i = 2; i < a.length; i++) if (a[i] != null && a[i] == a[i - 1] && a[i] == a[i - 2]) return false; const z = a.filter(v => v === 0).length, o = a.filter(v => v === 1).length; return z <= a.length / 2 && o <= a.length / 2 }
+const row = (g, r) => g.slice(r * n, r * n + n), col = (g, c) => [...Array(n)].map((_, r) => g[r * n + c]);
+function fillG(g, i = 0) {
+  if (i == n * n) return true;
+  const r = i / n | 0, c = i % n;
+  for (const v of G.shuffle([0, 1])) {
+    g[i] = v;
+    if (!okLine(row(g, r)) || !okLine(col(g, c))) continue;
+    if (c == n - 1) { const rs = row(g, r).join(); if ([...Array(r).keys()].some(a => row(g, a).join() == rs)) continue }
+    if (r == n - 1) { const cs = col(g, c).join(); if ([...Array(c).keys()].some(b => col(g, b).join() == cs)) continue }
+    if (fillG(g, i + 1)) return true;
+  }
+  g[i] = null; return false;
+}
+function build() {
+  n = lvl < 4 ? 6 : 8; el.style.setProperty('--n', n);
+  sol = Array(n * n).fill(null); while (!fillG(sol)) sol.fill(null);
+  const keep = Math.round(n * n * (lvl < 3 ? .5 : .4)); fix = new Set(G.shuffle([...Array(n * n).keys()]).slice(0, keep));
+  cur = sol.map((v, i) => fix.has(i) ? v : null); done = false; el.classList.remove('win'); G.set('lvl', lvl);
+  el.innerHTML = cur.map((v, i) => `<button class="c${fix.has(i) ? ' fix' : ''}${v != null ? ' v' + v : ''}" data-i="${i}"></button>`).join('');
+  clearInterval(ti); t0 = Date.now(); G.set('time', 0); ti = setInterval(() => G.set('time', (Date.now() - t0) / 1000 | 0), 500);
+}
+function check() {
+  const bad = new Set();
+  for (let k = 0; k < n; k++) for (const idx of [[...Array(n)].map((_, j) => k * n + j), [...Array(n)].map((_, j) => j * n + k)]) {
+    const a = idx.map(i => cur[i]); for (let i = 2; i < n; i++) if (a[i] != null && a[i] == a[i - 1] && a[i] == a[i - 2]) [idx[i], idx[i - 1], idx[i - 2]].forEach(x => bad.add(x));
+    if (a.filter(v => v === 0).length > n / 2 || a.filter(v => v === 1).length > n / 2) idx.forEach(x => bad.add(x));
+  }
+  [...el.children].forEach((b, i) => b.classList.toggle('bad', bad.has(i)));
+  if (!bad.size && cur.every(v => v != null)) {
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (row(cur, a).join() == row(cur, b).join() || col(cur, a).join() == col(cur, b).join()) return;
+    done = true; clearInterval(ti); el.classList.add('win'); G.best(lvl); lvl++; G.store.set('ag-binary-lvl', lvl); setTimeout(() => G.overlay('Solved!', `${(Date.now() - t0) / 1000 | 0}s`, build, 'Next puzzle'), 600);
+  }
+}
+el.onclick = e => { const b = e.target.closest('.c'); if (!b || done) return; const i = +b.dataset.i; if (fix.has(i)) return; cur[i] = cur[i] == null ? 0 : cur[i] == 0 ? 1 : null; b.className = 'c' + (cur[i] != null ? ' v' + cur[i] : ''); G.sfx('tap'); check() };
+G.best(); build();
+</script>
+</body>
+</html>

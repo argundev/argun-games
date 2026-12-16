@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Yacht · Argun Games</title>
+<meta name="description" content="Roll five dice and fill the scorecard. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Yacht</b><small>Argun Games</small></div><div class="stats"><span>Turn<b id="turn">1/12</b></span><span>Total<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.yd{display:flex;gap:8px;justify-content:center}
+.yd button{width:clamp(48px,14vw,60px);aspect-ratio:1;border-radius:14px;background:var(--fg);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:9px;gap:2px;transition:transform .25s var(--spring),background .2s}
+.yd button i{border-radius:50%;background:var(--bg);transform:scale(0)}
+.yd button i.on{transform:scale(1)}
+.yd button.held{background:var(--b);transform:translateY(8px)}
+.yd button.roll{animation:roll .4s var(--ease)}
+@keyframes roll{50%{transform:rotate(180deg) scale(.85)}}
+.sc{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.sc button{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:500;transition:border-color .2s,background .2s}
+.sc button b{font-family:var(--mono);color:var(--muted)}
+.sc button.can b{color:var(--g)}
+.sc button.can:hover{border-color:var(--g)}
+.sc button.done{background:var(--tile);cursor:default}
+.sc button.done b{color:var(--fg)}
+.yw{display:flex;flex-direction:column;gap:16px;width:min(100%,480px);animation:rise .6s var(--ease) both}
+</style>
+<div class="yw"><div class="yd" id="dice"></div>
+<div class="row"><button class="btn pri" id="roll">Roll (3 left)</button></div>
+<div class="sc" id="sc"></div></div>
+<div class="board ghost"><div id="overlay" hidden></div></div>
+<p class="hint">Tap dice to hold them · then pick a row to score · bonus 35 for 63+ in the top half</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const CATS = [['Ones', d => sum(d, 1)], ['Twos', d => sum(d, 2)], ['Threes', d => sum(d, 3)], ['Fours', d => sum(d, 4)], ['Fives', d => sum(d, 5)], ['Sixes', d => sum(d, 6)],
+  ['Full house', d => { const c = cnt(d).filter(Boolean).sort(); return c.join() == '2,3' ? tot(d) : 0 }], ['Four of a kind', d => { const i = cnt(d).findIndex(x => x >= 4); return i > 0 ? i * 4 : 0 }],
+  ['Small straight', d => d.slice().sort().join('') == '12345' ? 30 : 0], ['Big straight', d => d.slice().sort().join('') == '23456' ? 30 : 0], ['Choice', d => tot(d)], ['Yacht', d => cnt(d).some(x => x == 5) ? 50 : 0]];
+const sum = (d, v) => d.filter(x => x == v).length * v, tot = d => d.reduce((a, b) => a + b, 0), cnt = d => { const c = Array(7).fill(0); d.forEach(x => c[x]++); return c };
+const dEl = G.$('dice'), sEl = G.$('sc'), rb = G.$('roll');
+let dice, held, rolls, card, turn;
+dEl.innerHTML = '<button><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></button>'.repeat(5);
+function total() { const up = card.slice(0, 6).reduce((a, b) => a + (b || 0), 0); return card.reduce((a, b) => a + (b || 0), 0) + (up >= 63 ? 35 : 0) }
+function render() {
+  [...dEl.children].forEach((b, i) => { b.classList.toggle('held', held[i]); [...b.children].forEach((p, k) => p.classList.toggle('on', dice[i] > 0 && PIPS[dice[i]].includes(k))) });
+  sEl.innerHTML = CATS.map(([n, f], i) => `<button data-i="${i}" class="${card[i] != null ? 'done' : rolls < 3 ? 'can' : ''}"><span>${n}</span><b>${card[i] != null ? card[i] : rolls < 3 ? f(dice) : '–'}</b></button>`).join('');
+  rb.textContent = rolls ? `Roll (${rolls} left)` : 'Pick a row'; rb.disabled = !rolls;
+  G.set('score', total()); G.set('turn', `${Math.min(turn, 12)}/12`);
+}
+async function roll() {
+  if (!rolls) return; rolls--; G.sfx('tap');
+  [...dEl.children].forEach((b, i) => { if (!held[i]) { b.classList.remove('roll'); void b.offsetWidth; b.classList.add('roll') } });
+  for (let k = 0; k < 4; k++) { dice = dice.map((v, i) => held[i] ? v : 1 + G.rnd(6)); render(); await G.sleep(60) }
+}
+function reset() { dice = [0, 0, 0, 0, 0]; held = [0, 0, 0, 0, 0].map(() => false); rolls = 3; card = Array(12).fill(null); turn = 1; render() }
+dEl.onclick = e => { const b = e.target.closest('button'); if (!b || rolls == 3 || !rolls && false) return; const i = [...dEl.children].indexOf(b); held[i] = !held[i]; render() };
+sEl.onclick = e => {
+  const b = e.target.closest('button'); if (!b || rolls == 3) return; const i = +b.dataset.i; if (card[i] != null) return;
+  card[i] = CATS[i][1](dice); G.tone(card[i] ? 660 : 300, .1, 'sine', .08, 1.3); turn++; rolls = 3; held = held.map(() => false); dice = [0, 0, 0, 0, 0]; render();
+  if (card.every(v => v != null)) { const t = total(); G.best(t); setTimeout(() => G.overlay('Game over', `Final score ${t}`, reset), 400) }
+};
+rb.onclick = roll; addEventListener('keydown', e => { if (e.key == ' ' || e.key == 'r') { e.preventDefault(); roll() } const k = '12345'.indexOf(e.key); if (k >= 0 && rolls < 3) { held[k] = !held[k]; render() } });
+G.best(); reset();
+</script>
+</body>
+</html>

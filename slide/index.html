@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slide · Argun Games</title>
+<meta name="description" content="Put the tiles back in order. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Slide</b><small>Argun Games</small></div><div class="stats"><span>Moves<b id="score">0</b></span><span>Time<b id="time">0</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<style>
+.sl{position:relative;aspect-ratio:1;background:var(--tile);border-radius:var(--radius);padding:8px;touch-action:none}
+.sl .in{position:relative;width:100%;height:100%}
+.tl{position:absolute;width:25%;height:25%;padding:4px;transition:transform .18s var(--ease)}
+.tl b{display:grid;place-items:center;width:100%;height:100%;border-radius:12px;background:var(--card);font-family:var(--mono);font-size:clamp(20px,6vw,30px);font-weight:600;box-shadow:0 1px 0 var(--line);transition:background .2s,color .2s}
+.tl.ok b{background:color-mix(in srgb,var(--b) 14%,var(--card));color:var(--b)}
+.sl.done .tl b{background:var(--b);color:#fff}
+</style>
+<div class="board" style="--w:440px;--chrome:270px"><div class="sl" id="g"><div class="in" id="in"></div></div><div id="overlay" hidden></div></div>
+<div class="row"><button class="btn" id="new">Shuffle</button></div>
+<p class="hint">Tap a tile next to the gap · arrows or swipe work too</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 4, inn = G.$('in'), box = G.$('g');
+let pos, tiles = [], moves, t0, ti, done;
+for (let v = 1; v < N * N; v++) { const d = document.createElement('div'); d.className = 'tl'; d.innerHTML = `<b>${v}</b>`; d.onclick = () => tap(v); inn.append(d); tiles[v] = d }
+function render() { pos.forEach((v, i) => { if (!v) return; const t = tiles[v]; t.style.transform = `translate(${(i % N) * 100}%, ${(i / N | 0) * 100}%)`; t.classList.toggle('ok', v == i + 1) }) }
+function shuffle() {
+  pos = [...Array(N * N).keys()].map(i => (i + 1) % (N * N));
+  let e = N * N - 1, prev = -1;
+  for (let k = 0; k < 300; k++) { const o = [e - N, e + N, e % N ? e - 1 : -1, e % N < N - 1 ? e + 1 : -1].filter(j => j >= 0 && j < N * N && j != prev); const j = G.pick(o); [pos[e], pos[j]] = [pos[j], pos[e]]; prev = e; e = j }
+  moves = 0; done = false; clearInterval(ti); t0 = 0; G.score(0); G.set('time', 0); box.classList.remove('done'); render();
+}
+function tap(v) {
+  if (done) return;
+  const i = pos.indexOf(v), e = pos.indexOf(0), r = i / N | 0, cc = i % N, er = e / N | 0, ec = e % N;
+  if (r != er && cc != ec) return;
+  const step = r == er ? (cc < ec ? -1 : 1) : (r < er ? -N : N);
+  let k = e; while (k != i) { pos[k] = pos[k + step]; k += step } pos[i] = 0;
+  if (!t0) { t0 = Date.now(); ti = setInterval(() => G.set('time', (Date.now() - t0) / 1000 | 0), 500) }
+  G.score(++moves); G.tone(500 + Math.random() * 80, .04, 'triangle', .06); render();
+  if (pos.every((v, i) => v == (i + 1) % (N * N))) { done = true; clearInterval(ti); box.classList.add('done'); G.best(moves, true); setTimeout(() => G.overlay('Solved!', `${moves} moves · ${(Date.now() - t0) / 1000 | 0}s`, shuffle), 600) }
+}
+G.dir(box, d => { const e = pos.indexOf(0), er = e / N | 0, ec = e % N; const j = d == 'up' ? (er < N - 1 ? e + N : -1) : d == 'down' ? (er ? e - N : -1) : d == 'left' ? (ec < N - 1 ? e + 1 : -1) : (ec ? e - 1 : -1); if (j >= 0) tap(pos[j]) });
+G.$('new').onclick = () => { G.$('overlay').hidden = true; shuffle() };
+G.best(null, true); shuffle();
+</script>
+</body>
+</html>

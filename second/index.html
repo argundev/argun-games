@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Second · Argun Games</title>
+<meta name="description" content="Stop the hidden timer at exactly 5 seconds. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Second</b><small>Argun Games</small></div><div class="stats"><span>Last<b id="last">—</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<style>
+.sec{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;aspect-ratio:1.2;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;touch-action:manipulation}
+.sec b{font-family:var(--mono);font-size:clamp(44px,14vw,80px);font-weight:600;transition:opacity .8s}
+.sec b.fade{opacity:0}
+.sec small{color:var(--muted);font-size:14px;text-align:center;max-width:260px}
+.sec.run{background:color-mix(in srgb,var(--b) 8%,var(--card))}
+</style>
+<div class="board" style="--w:480px;--ar:1.2"><div class="sec" id="g"><b id="t">5.000</b><small id="m">Tap to start, then tap again when you think 5 seconds have passed.</small></div></div>
+<p class="hint">The clock disappears after one second · tap or space</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), T = G.$('t'), M = G.$('m');
+let state = 'idle', t0, raf;
+function loop() { if (state != 'run') return; T.textContent = ((performance.now() - t0) / 1000).toFixed(3); raf = requestAnimationFrame(loop) }
+function press() {
+  if (state != 'run') { state = 'run'; el.classList.add('run'); t0 = performance.now(); T.classList.remove('fade'); M.textContent = 'Counting… tap at 5.000'; loop(); setTimeout(() => state == 'run' && T.classList.add('fade'), 1000); G.sfx('tap'); return }
+  state = 'res'; cancelAnimationFrame(raf); el.classList.remove('run');
+  const s = (performance.now() - t0) / 1000, err = Math.round(Math.abs(s - 5) * 1000);
+  T.textContent = s.toFixed(3); T.classList.remove('fade'); T.style.color = err < 50 ? 'var(--g)' : err < 250 ? 'var(--y)' : 'var(--accent)';
+  M.textContent = `${err} ms ${s < 5 ? 'early' : 'late'} · ${err < 20 ? 'perfect!' : err < 100 ? 'great' : err < 300 ? 'good' : 'keep trying'} · tap to go again`;
+  G.$('last').textContent = err + 'ms'; const b = G.best(Math.max(1, err), true); G.$('best').textContent = b + 'ms'; G.sfx(err < 100 ? 'win' : 'tap');
+  setTimeout(() => { T.style.color = ''; }, 2500);
+}
+el.addEventListener('pointerdown', e => { e.preventDefault(); press() });
+addEventListener('keydown', e => { if (e.key == ' ' && !e.repeat) { e.preventDefault(); press() } });
+const b = G.best(null, true); if (b) G.$('best').textContent = b + 'ms';
+</script>
+</body>
+</html>

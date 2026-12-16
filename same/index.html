@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Same · Argun Games</title>
+<meta name="description" content="Clear groups of the same colour. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Same</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.sm{position:relative;aspect-ratio:8/10;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;touch-action:none}
+.sm .in{position:absolute;inset:8px}
+.sm i{position:absolute;width:12.5%;height:10%;padding:3px;transition:transform .32s var(--spring),opacity .25s}
+.sm i::before{content:"";display:block;width:100%;height:100%;border-radius:30%;background:var(--c);transition:transform .2s var(--spring),filter .2s}
+.sm i.hl::before{transform:scale(.84);filter:brightness(1.12)}
+.sm i.out{opacity:0}
+.sm i.out::before{transform:scale(0)}
+.gain{position:absolute;font-weight:700;font-family:var(--mono);pointer-events:none;animation:up .8s var(--ease) forwards;z-index:3}
+@keyframes up{to{transform:translateY(-40px);opacity:0}}
+</style>
+<div class="board" style="--w:400px;--ar:.8;--chrome:250px"><div class="sm" id="g"><div class="in" id="in"></div></div><div id="overlay" hidden></div></div>
+<p class="hint">Tap a group of 2+ · bigger groups score much more · clear the board for a bonus</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const CO = 8, RO = 10, K = ['o', 'b', 'g', 'y'], inn = G.$('in');
+let g, score, busy;
+function reset() {
+  inn.innerHTML = ''; score = 0; busy = false; G.score(0);
+  g = [...Array(CO)].map((_, x) => [...Array(RO)].map((_, y) => { const e = document.createElement('i'); e.style.setProperty('--c', `var(--${K[G.rnd(4)]})`); e.dataset.k = e.style.getPropertyValue('--c'); inn.append(e); return e }));
+  layout(true);
+}
+function layout(first) { g.forEach((col, x) => col.forEach((e, y) => { e.style.transform = `translate(${x * 100}%, ${(RO - 1 - y) * 100}%)`; e._x = x; e._y = y; if (first) { e.style.transition = 'none'; e.style.opacity = 0; requestAnimationFrame(() => { e.style.transition = ''; e.style.opacity = '' }) } })) }
+function group(x, y) {
+  const k = g[x][y].dataset.k, s = new Set(), q = [[x, y]];
+  while (q.length) { const [a, b] = q.pop(), key = a + ',' + b; if (s.has(key) || !g[a] || !g[a][b] || g[a][b].dataset.k != k) continue; s.add(key); q.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]) }
+  return [...s].map(v => v.split(',').map(Number));
+}
+const any = () => g.some((col, x) => col.some((e, y) => group(x, y).length > 1));
+inn.addEventListener('pointerover', e => { const t = e.target.closest('i'); inn.querySelectorAll('.hl').forEach(x => x.classList.remove('hl')); if (!t || busy) return; const gr = group(t._x, t._y); if (gr.length > 1) gr.forEach(([a, b]) => g[a][b].classList.add('hl')) });
+inn.addEventListener('click', async e => {
+  const t = e.target.closest('i'); if (!t || busy) return;
+  const gr = group(t._x, t._y); if (gr.length < 2) { t.classList.add('shake'); setTimeout(() => t.classList.remove('shake'), 350); return }
+  busy = true; const pts = (gr.length - 2) ** 2 + gr.length;
+  gr.forEach(([a, b]) => g[a][b].classList.add('out'));
+  const r = inn.getBoundingClientRect(), tr = t.getBoundingClientRect(), f = document.createElement('div'); f.className = 'gain'; f.textContent = '+' + pts; f.style.left = tr.left - r.left + 'px'; f.style.top = tr.top - r.top + 'px'; f.style.color = t.dataset.k; inn.append(f); setTimeout(() => f.remove(), 800);
+  score += pts; G.score(score); G.tone(400 + gr.length * 30, .12, 'sine', .1, 1.5);
+  await G.sleep(200);
+  const dead = new Set(gr.map(([a, b]) => g[a][b])); dead.forEach(e => e.remove());
+  g = g.map(col => col.filter(e => !dead.has(e))).filter(col => col.length);
+  layout(); await G.sleep(300); busy = false;
+  if (!g.length) { score += 500; G.score(score) }
+  if (!g.length || !any()) { G.best(score); setTimeout(() => G.overlay(g.length ? 'No more moves' : 'Board cleared!', `Score ${score}`, reset), 300) }
+});
+G.best(); reset();
+</script>
+</body>
+</html>

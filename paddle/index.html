@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Paddle · Argun Games</title>
+<meta name="description" content="First to seven against the CPU.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Paddle</b><small>Argun Games</small></div><div class="stats"><span>You<b id="you">0</b></span><span>CPU<b id="cpu">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:640px;--ar:1.5"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Move with mouse, finger or ↑ ↓ · first to 7 wins</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 480, H = 320, PH = 64, PW = 8, R = 6, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let py, cy, b, ps, cs, halt, pause = 0, keys = {};
+const clamp = v => Math.max(PH / 2, Math.min(H - PH / 2, v));
+const upd = () => { G.$('you').textContent = ps; G.$('cpu').textContent = cs };
+function serve(d) { b = {x: W / 2, y: H / 2, vx: d * 250, vy: (Math.random() * 2 - 1) * 150}; pause = .7 }
+function reset() { py = cy = H / 2; ps = cs = 0; upd(); serve(Math.random() < .5 ? 1 : -1) }
+function hit(x, y, s) {
+  if (Math.sign(b.vx) != s) return;
+  const edge = x - s * PW / 2;
+  const inX = s < 0 ? (b.x - R <= edge && b.x > x - PW) : (b.x + R >= edge && b.x < x + PW);
+  if (inX && Math.abs(b.y - y) <= PH / 2 + R) {
+    const sp = Math.min(Math.hypot(b.vx, b.vy) * 1.06, 640), a = (b.y - y) / (PH / 2) * .85;
+    b.vx = -s * sp * Math.cos(a); b.vy = sp * Math.sin(a); b.x = edge - s * R;
+  }
+}
+function tick(dt) {
+  if (keys.arrowup || keys.w) py -= 380 * dt;
+  if (keys.arrowdown || keys.s) py += 380 * dt;
+  py = clamp(py);
+  const tgt = b.vx > 0 ? b.y : H / 2, sp = 170 + Math.abs(b.vx) * .25;
+  cy = clamp(cy + Math.max(-sp * dt, Math.min(sp * dt, tgt - cy)));
+  if (pause > 0) pause -= dt; else { b.x += b.vx * dt; b.y += b.vy * dt }
+  if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy) }
+  if (b.y > H - R) { b.y = H - R; b.vy = -Math.abs(b.vy) }
+  hit(24, py, -1); hit(W - 24, cy, 1);
+  if (b.x < -R) { cs++; upd(); serve(-1) }
+  if (b.x > W + R) { ps++; upd(); serve(1) }
+  draw();
+  if (ps == 7 || cs == 7) { halt(); G.overlay(ps == 7 ? 'You win!' : 'CPU wins', `${ps} : ${cs} · tap to play again`, start) }
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = c.tile; ctx.font = '700 88px Inter, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(ps, W / 4, H / 2 + 30); ctx.fillText(cs, W * 3 / 4, H / 2 + 30);
+  ctx.fillStyle = c.line; for (let y = 8; y < H; y += 18) ctx.fillRect(W / 2 - 1, y, 2, 9);
+  ctx.fillStyle = c.fg;
+  ctx.beginPath(); ctx.roundRect(24 - PW / 2, py - PH / 2, PW, PH, 4); ctx.roundRect(W - 24 - PW / 2, cy - PH / 2, PW, PH, 4); ctx.fill();
+  ctx.fillStyle = c.accent; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
+}
+function start() { reset(); halt = G.loop(tick) }
+cv.addEventListener('pointermove', e => py = clamp(G.pos(e, cv, W, H).y));
+cv.addEventListener('pointerdown', e => py = clamp(G.pos(e, cv, W, H).y));
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); keys[k] = true; if (k.startsWith('arrow')) e.preventDefault() });
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+G.redraw = draw; reset(); draw();
+G.overlay('Paddle', 'First to seven points wins.', start);
+</script>
+</body>
+</html>

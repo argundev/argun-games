@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spot · Argun Games</title>
+<meta name="description" content="Find the odd shade out. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Spot</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Time<b id="time">30</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>.sp .c{border:0;border-radius:var(--cr)}.sp .c.hit{animation:pop .3s var(--spring)}</style>
+<div class="board" style="--w:460px"><div class="cells panel sp" id="g" style="padding:10px"></div><div id="overlay" hidden></div></div>
+<p class="hint">Tap the tile that's a slightly different shade · wrong taps cost 3s</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), DUR = 30000;
+let score, end, on = false, ti, odd;
+function make() {
+  const n = Math.min(8, 2 + Math.floor(score / 3)), h = G.rnd(360), s = 55 + G.rnd(30), l = 45 + G.rnd(20), d = Math.max(3, 22 - score * .7);
+  el.style.setProperty('--n', n); el.style.setProperty('--gap', Math.max(4, 12 - n) + 'px'); el.style.setProperty('--cr', Math.max(6, 22 - n * 2) + 'px');
+  odd = G.rnd(n * n);
+  el.innerHTML = [...Array(n * n)].map((_, i) => `<button class="c" style="background:hsl(${h} ${s}% ${i == odd ? l + (l > 55 ? -d : d) : l}%)"></button>`).join('');
+}
+function pick(i) {
+  if (!on) return;
+  if (i == odd) { G.score(++score); make() }
+  else { end -= 3000; G.sfx('bad'); G.vibe(30); el.children[odd].classList.add('hit'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake') }
+}
+el.addEventListener('pointerdown', e => { const b = e.target.closest('.c'); if (b) { e.preventDefault(); pick([...el.children].indexOf(b)) } });
+function start() { score = 0; G.score(0); on = true; end = Date.now() + DUR; make(); ti = setInterval(() => { const s = Math.ceil((end - Date.now()) / 1000); G.set('time', Math.max(0, s)); if (s <= 0) { on = false; clearInterval(ti); el.children[odd] && el.children[odd].classList.add('hit'); G.best(score); setTimeout(() => G.overlay("Time's up", `You spotted ${score}`, start), 600) } }, 100) }
+score = 0; G.best(); make(); G.overlay('Spot', 'The grid grows and the colours get closer.', start);
+</script>
+</body>
+</html>

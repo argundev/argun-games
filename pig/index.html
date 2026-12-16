@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pig · Argun Games</title>
+<meta name="description" content="Roll the die, but don't roll a one. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Pig</b><small>Argun Games</small></div><div class="stats"><span>You<b id="you">0</b></span><span>CPU<b id="cpu">0</b></span><span>Wins<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.pg2{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;aspect-ratio:1.2;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.die{width:96px;height:96px;border-radius:22px;background:var(--fg);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:14px;gap:4px}
+.die i{border-radius:50%;background:var(--bg);transform:scale(0);transition:transform .15s var(--spring)}
+.die i.on{transform:scale(1)}
+.die.roll{animation:roll .45s var(--ease)}
+.die.one{background:var(--accent)}
+@keyframes roll{0%{transform:rotate(0) scale(1)}50%{transform:rotate(200deg) scale(.8)}100%{transform:rotate(360deg) scale(1)}}
+.turn{font-size:14px;color:var(--muted)}
+.turn b{font-family:var(--mono);font-size:30px;color:var(--fg);display:block;text-align:center}
+.bars{width:100%;display:grid;gap:6px}
+.bars div{height:8px;border-radius:4px;background:var(--tile);overflow:hidden}
+.bars i{display:block;height:100%;border-radius:4px;transition:width .4s var(--ease)}
+</style>
+<div class="board" style="--w:460px;--ar:1.2;--chrome:260px"><div class="pg2"><div class="bars"><div><i id="b1" style="background:var(--b)"></i></div><div><i id="b2" style="background:var(--accent)"></i></div></div><div class="die" id="die"></div><div class="turn" id="tn">Turn total<b id="tt">0</b></div></div><div id="overlay" hidden></div></div>
+<div class="row"><button class="btn pri" id="roll">Roll</button><button class="btn" id="hold">Hold</button></div>
+<p class="hint" id="st">First to 50 · a 1 loses your whole turn total · R / H keys</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const GOAL = 50, die = G.$('die'), st = G.$('st'), PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+let sc, tt, turn, busy, wins = +G.store.get('ag-best-pig') || 0;
+die.innerHTML = '<i></i>'.repeat(9);
+const show = v => { [...die.children].forEach((p, i) => p.classList.toggle('on', PIPS[v].includes(i))); die.classList.toggle('one', v == 1) };
+function ui() { G.set('you', sc[1]); G.set('cpu', sc[2]); G.$('tt').textContent = tt; G.$('b1').style.width = Math.min(100, sc[1] / GOAL * 100) + '%'; G.$('b2').style.width = Math.min(100, sc[2] / GOAL * 100) + '%'; G.$('roll').disabled = G.$('hold').disabled = turn != 1 || busy }
+async function roll() {
+  busy = true; ui(); die.classList.remove('roll'); void die.offsetWidth; die.classList.add('roll'); G.sfx('tap');
+  for (let k = 0; k < 5; k++) { show(1 + G.rnd(6)); await G.sleep(70) }
+  const v = 1 + G.rnd(6); show(v); busy = false;
+  if (v == 1) { tt = 0; G.sfx('bad'); st.textContent = (turn == 1 ? 'You' : 'CPU') + ' rolled a 1 — turn lost'; ui(); await G.sleep(700); return pass() }
+  tt += v; ui();
+  if (sc[turn] + tt >= GOAL) return hold();
+  return v;
+}
+async function hold() { sc[turn] += tt; tt = 0; ui(); G.tone(600, .1, 'sine', .08, 1.3); if (sc[turn] >= GOAL) { const w = turn == 1; if (w) { wins++; G.best(wins) } return G.overlay(w ? 'You win!' : 'CPU wins', `${sc[1]} : ${sc[2]}`, reset) } await G.sleep(300); pass() }
+async function pass() {
+  turn = 3 - turn; tt = 0; ui();
+  if (turn == 1) { st.textContent = 'Your turn · roll or hold'; return ui() }
+  st.textContent = 'CPU is rolling…'; busy = true; ui(); await G.sleep(600); busy = false;
+  while (turn == 2) {
+    const target = sc[2] >= 40 || sc[1] >= 40 ? GOAL - sc[2] : 15 + G.rnd(6);
+    if (tt >= target) { st.textContent = `CPU holds ${tt}`; await G.sleep(500); return hold() }
+    const r = await roll(); if (!r) return; await G.sleep(450);
+  }
+}
+function reset() { sc = { 1: 0, 2: 0 }; tt = 0; turn = 1; busy = false; show(6); st.textContent = 'First to 50 · a 1 loses your whole turn total'; ui() }
+G.$('roll').onclick = () => turn == 1 && !busy && roll();
+G.$('hold').onclick = () => turn == 1 && !busy && tt && hold();
+addEventListener('keydown', e => { if (turn != 1 || busy) return; if (e.key == 'r') roll(); if (e.key == 'h' && tt) hold() });
+G.best(); reset();
+</script>
+</body>
+</html>

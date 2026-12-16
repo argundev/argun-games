@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stroke · Argun Games</title>
+<meta name="description" content="Fill every square with one continuous line. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Stroke</b><small>Argun Games</small></div><div class="stats"><span>Level<b id="lvl">1</b></span><span>Filled<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:460px"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<div class="row"><button class="btn" id="re">Restart</button></div>
+<p class="hint">Start on the dot and drag through every open square · drag back to undo</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 400, ctx = G.canvas('c', W, W), c = G.c, cv = G.$('c');
+let n, S, wall, start, path, lvl = +G.store.get('ag-stroke-lvl') || 1, drag = false, done, open;
+const nb = i => { const x = i % n, y = i / n | 0; return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [x + a, y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < n && b < n).map(([a, b]) => b * n + a) };
+function build() {
+  n = Math.min(8, 4 + Math.floor(lvl / 2)); S = W / n;
+  let walk;
+  for (let t = 0; t < 400; t++) {
+    let i = G.rnd(n * n); const seen = new Set([i]); walk = [i];
+    while (true) { const opts = nb(i).filter(j => !seen.has(j)); if (!opts.length) break; const deg = j => nb(j).filter(k => !seen.has(k)).length; const md = Math.min(...opts.map(deg)); i = G.pick(opts.filter(j => deg(j) == md || Math.random() < .15)); seen.add(i); walk.push(i) }
+    if (walk.length >= n * n * (lvl < 3 ? .8 : .85) && walk.length < n * n || (walk.length == n * n && Math.random() < .3)) break;
+  }
+  const on = new Set(walk); wall = [...Array(n * n)].map((_, i) => !on.has(i)); open = walk.length; start = walk[0]; path = [start]; done = false;
+  G.set('lvl', lvl); G.set('score', `1/${open}`);
+}
+function cell(e) { const p = G.pos(e, cv, W, W); const x = Math.floor(p.x / S), y = Math.floor(p.y / S); return x >= 0 && y >= 0 && x < n && y < n ? y * n + x : -1 }
+function extend(i) {
+  if (i < 0 || done) return;
+  const last = path[path.length - 1];
+  if (path.length > 1 && i == path[path.length - 2]) { path.pop(); return }
+  if (wall[i] || path.includes(i) || !nb(last).includes(i)) return;
+  path.push(i); G.tone(300 + path.length * 10, .03, 'triangle', .05); G.set('score', `${path.length}/${open}`);
+  if (path.length == open) { done = true; G.best(lvl); lvl++; G.store.set('ag-stroke-lvl', lvl); G.sfx('win'); setTimeout(() => G.overlay('Complete!', `${open} squares in one line`, build, 'Next level'), 600) }
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, W);
+  for (let i = 0; i < n * n; i++) { const x = (i % n) * S, y = (i / n | 0) * S; G.rr(ctx, x + 3, y + 3, S - 6, S - 6, S * .18, wall[i] ? c.fg : c.tile) }
+  const filled = new Set(path); for (const i of filled) { const x = (i % n) * S, y = (i / n | 0) * S; ctx.globalAlpha = .22; G.rr(ctx, x + 3, y + 3, S - 6, S - 6, S * .18, done ? c.g : c.p); ctx.globalAlpha = 1 }
+  ctx.strokeStyle = done ? c.g : c.p; ctx.lineWidth = S * .28; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); path.forEach((i, k) => ctx[k ? 'lineTo' : 'moveTo']((i % n) * S + S / 2, (i / n | 0) * S + S / 2)); ctx.stroke();
+  G.dot(ctx, (start % n) * S + S / 2, (start / n | 0) * S + S / 2, S * .26, done ? c.g : c.p);
+  const e = path[path.length - 1]; G.dot(ctx, (e % n) * S + S / 2, (e / n | 0) * S + S / 2, S * .12, c.card);
+  requestAnimationFrame(draw);
+}
+cv.addEventListener('pointerdown', e => { const i = cell(e); const k = path.indexOf(i); if (k >= 0) { path = path.slice(0, k + 1); drag = true; cv.setPointerCapture(e.pointerId); G.set('score', `${path.length}/${open}`) } else if (nb(path[path.length - 1]).includes(i)) { drag = true; extend(i) } });
+cv.addEventListener('pointermove', e => { if (drag) extend(cell(e)) });
+addEventListener('pointerup', () => drag = false);
+addEventListener('keydown', e => { const m = { ArrowUp: -n, ArrowDown: n, ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!m) return; e.preventDefault(); const l = path[path.length - 1], j = l + m; if ((m == 1 || m == -1) && Math.floor(j / n) != Math.floor(l / n)) return; extend(j) });
+G.$('re').onclick = () => { path = [start]; done = false; G.set('score', `1/${open}`) };
+G.best(); build(); draw();
+</script>
+</body>
+</html>

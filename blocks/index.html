@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blocks · Argun Games</title>
+<meta name="description" content="Rotate, drop, clear the lines. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Blocks</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Lines<b id="lines">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:340px;--ar:.5625;--chrome:290px"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<div class="dpad touch-only"><button class="btn" data-a="left">◀</button><button class="btn" data-a="rot">⟳</button><button class="btn" data-a="down">▼</button><button class="btn" data-a="drop">⤓</button><button class="btn" data-a="right">▶</button></div>
+<p class="hint">← → move · ↑ rotate · ↓ soft drop · space hard drop</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const CO = 9, RO = 16, S = 26, W = CO * S, H = RO * S, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+const SH = [[[1,1,1]],[[1,0],[1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1],[0,1,0]],[[1,1,1],[0,1,0],[0,1,0]],[[1,0,1],[1,1,1]],[[1,1,1,1,1]]];
+const CK = ['b', 'y', 'v', 'o', 'g', 'p', 'b'];
+let bd, pc, nx, score, lines, lvl, acc, halt, alive = false, flash = [], bag = [];
+const rot = m => m[0].map((_, i) => m.map(r => r[i]).reverse());
+const fits = (m, x, y) => m.every((r, j) => r.every((v, i) => !v || (x + i >= 0 && x + i < CO && y + j < RO && (y + j < 0 || !bd[y + j][x + i]))));
+const draw7 = () => { if (!bag.length) bag = G.shuffle([0, 1, 2, 3, 4, 5, 6]); return bag.pop() };
+function spawn() { const t = nx; nx = draw7(); pc = { t, m: SH[t], x: Math.floor((CO - SH[t][0].length) / 2), y: -1 }; if (!fits(pc.m, pc.x, pc.y)) over() }
+function reset() { bd = [...Array(RO)].map(() => Array(CO).fill(0)); score = 0; lines = 0; lvl = 0; acc = 0; bag = []; nx = draw7(); G.score(0); G.set('lines', 0); spawn() }
+function lock() {
+  pc.m.forEach((r, j) => r.forEach((v, i) => { if (v && pc.y + j >= 0) bd[pc.y + j][pc.x + i] = pc.t + 1 }));
+  if (pc.y < 0) return over();
+  const full = []; bd.forEach((r, j) => r.every(Boolean) && full.push(j));
+  if (full.length) {
+    flash = full.map(j => ({ j, l: 1 }));
+    full.forEach(j => { bd.splice(j, 1); bd.unshift(Array(CO).fill(0)) });
+    lines += full.length; lvl = Math.floor(lines / 10);
+    score += [0, 100, 300, 500, 800][full.length] * (lvl + 1); G.score(score); G.set('lines', lines); G.vibe(20);
+  } else G.sfx('hit');
+  spawn();
+}
+function act(a) {
+  if (!alive) return;
+  if (a == 'left' && fits(pc.m, pc.x - 1, pc.y)) pc.x--;
+  else if (a == 'right' && fits(pc.m, pc.x + 1, pc.y)) pc.x++;
+  else if (a == 'down') { if (fits(pc.m, pc.x, pc.y + 1)) { pc.y++; score++; G.set('score', score) } else lock(); acc = 0 }
+  else if (a == 'rot') { const m = rot(pc.m); for (const k of [0, -1, 1, -2, 2]) if (fits(m, pc.x + k, pc.y)) { pc.m = m; pc.x += k; G.sfx('tap'); break } }
+  else if (a == 'drop') { let d = 0; while (fits(pc.m, pc.x, pc.y + 1)) { pc.y++; d++ } score += d * 2; G.set('score', score); lock(); acc = 0 }
+  draw();
+}
+function tick(dt) {
+  acc += dt * 1000; const iv = Math.max(70, 750 - lvl * 65);
+  if (acc > iv) { acc = 0; if (fits(pc.m, pc.x, pc.y + 1)) pc.y++; else lock() }
+  flash = flash.filter(f => (f.l -= dt * 3) > 0);
+  draw();
+}
+function cell(x, y, k, a = 1) { ctx.globalAlpha = a; G.rr(ctx, x * S + 1.5, y * S + 1.5, S - 3, S - 3, 5, c[CK[k]]); ctx.globalAlpha = 1 }
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = c.line; for (let i = 1; i < CO; i++) for (let j = 1; j < RO; j++) ctx.fillRect(i * S - 1, j * S - 1, 2, 2);
+  bd.forEach((r, j) => r.forEach((v, i) => v && cell(i, j, v - 1)));
+  flash.forEach(f => { ctx.globalAlpha = f.l * .6; ctx.fillStyle = c.fg; ctx.fillRect(0, f.j * S, W, S); ctx.globalAlpha = 1 });
+  if (!pc) return;
+  pc.m.forEach((r, j) => r.forEach((v, i) => { if (v && pc.y + j >= 0) cell(pc.x + i, pc.y + j, pc.t) }));
+  const m = SH[nx]; m.forEach((r, j) => r.forEach((v, i) => { if (v) { ctx.globalAlpha = .35; G.rr(ctx, W - 14 - m[0].length * 10 + i * 10, 8 + j * 10, 9, 9, 2, c[CK[nx]]); ctx.globalAlpha = 1 } }));
+}
+function over() { alive = false; halt && halt(); draw(); G.best(score); G.overlay('Topped out', `Score ${score} · ${lines} lines`, start) }
+function start() { reset(); alive = true; halt = G.loop(tick) }
+const KM = { arrowleft: 'left', arrowright: 'right', arrowdown: 'down', arrowup: 'rot', x: 'rot', w: 'rot', a: 'left', d: 'right', s: 'down', ' ': 'drop' };
+addEventListener('keydown', e => { const a = KM[e.key.toLowerCase()]; if (a) { e.preventDefault(); act(a) } });
+document.querySelectorAll('.dpad .btn').forEach(b => {
+  let rep; const a = b.dataset.a;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); act(a); if (a == 'left' || a == 'right' || a == 'down') rep = setTimeout(function r() { act(a); rep = setTimeout(r, 55) }, 170) });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => clearTimeout(rep)));
+});
+// gestures on board: tap = rotate, drag = move, flick down = drop
+let g0 = null;
+cv.addEventListener('pointerdown', e => { g0 = { x: e.clientX, y: e.clientY, cx: e.clientX, t: performance.now(), moved: false } });
+cv.addEventListener('pointermove', e => {
+  if (!g0) return; const cw = cv.getBoundingClientRect().width / CO;
+  while (e.clientX - g0.cx > cw) { act('right'); g0.cx += cw; g0.moved = true }
+  while (g0.cx - e.clientX > cw) { act('left'); g0.cx -= cw; g0.moved = true }
+});
+cv.addEventListener('pointerup', e => {
+  if (!g0) return; const dy = e.clientY - g0.y, dt = performance.now() - g0.t;
+  if (dy > 60 && dt < 350) act('drop'); else if (!g0.moved && Math.abs(dy) < 10) act('rot');
+  g0 = null;
+});
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Blocks', 'Tap the board to rotate, drag to move, flick down to drop.', start);
+</script>
+</body>
+</html>

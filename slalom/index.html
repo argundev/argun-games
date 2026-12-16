@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slalom · Argun Games</title>
+<meta name="description" content="Ski through every gate. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Slalom</b><small>Argun Games</small></div><div class="stats"><span>Gates<b id="score">0</b></span><span>Lives<b id="lives">3</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Drag or hold left / right side · ← → keys · avoid the trees</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, SY = 130, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c'), keys = G.keys();
+let x, vx, tx, gates, trees, tracks, sp, next, score, lives, halt, alive = false, inv = 0;
+function reset() { x = tx = W / 2; vx = 0; gates = []; trees = []; tracks = []; sp = 170; next = .5; score = 0; lives = 3; inv = 0; G.score(0); G.set('lives', 3) }
+function tick(dt) {
+  sp = Math.min(420, sp + dt * 6); inv = Math.max(0, inv - dt);
+  let steer = 0; if (keys.arrowleft || keys.a) steer = -1; if (keys.arrowright || keys.d) steer = 1;
+  if (steer) tx = x + steer * 60;
+  vx += ((tx - x) * 6 - vx) * Math.min(1, dt * 6); x += vx * dt; x = Math.max(12, Math.min(W - 12, x));
+  if ((next -= dt) <= 0) {
+    const gw = Math.max(70, 130 - score * 2), gx = 30 + gw / 2 + Math.random() * (W - 60 - gw);
+    gates.push({ x: gx, w: gw, y: H + 20, col: score % 2 ? 'b' : 'o' });
+    for (let i = 0; i < 1 + G.rnd(3); i++) { let tx2; do tx2 = 15 + Math.random() * (W - 30); while (Math.abs(tx2 - gx) < gw / 2 + 25); trees.push({ x: tx2, y: H + 40 + Math.random() * 80 }) }
+    next = Math.max(.8, 1.6 - score * .02) * (220 / sp) * 1.4;
+  }
+  const dy = sp * dt; gates.forEach(g => g.y -= dy); trees.forEach(t => t.y -= dy); tracks.forEach(t => t.y -= dy);
+  tracks.push({ x, y: SY + 8 }); tracks = tracks.filter(t => t.y > -10);
+  for (const g of gates) if (!g.done && g.y < SY) { g.done = 1; if (Math.abs(x - g.x) < g.w / 2) { G.score(++score) } else { g.miss = 1; hurt() } }
+  for (const t of trees) if (!t.hit && inv <= 0 && Math.abs(t.x - x) < 14 && Math.abs(t.y - SY) < 16) { t.hit = 1; hurt() }
+  gates = gates.filter(g => g.y > -20); trees = trees.filter(t => t.y > -30);
+  if (lives <= 0) { alive = false; halt(); draw(); G.best(score); return G.overlay('Wiped out', `${score} gates`, start) }
+  draw();
+}
+function hurt() { lives--; inv = 1; G.set('lives', Math.max(0, lives)); G.sfx('bad'); G.vibe(40) }
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = c.line; ctx.lineWidth = 2; ctx.beginPath(); tracks.forEach((t, i) => ctx[i ? 'lineTo' : 'moveTo'](t.x - 4, t.y)); ctx.stroke(); ctx.beginPath(); tracks.forEach((t, i) => ctx[i ? 'lineTo' : 'moveTo'](t.x + 4, t.y)); ctx.stroke();
+  gates.forEach(g => { ctx.globalAlpha = g.miss ? .3 : 1; [g.x - g.w / 2, g.x + g.w / 2].forEach(px => { ctx.fillStyle = c.fg; ctx.fillRect(px - 1, g.y - 22, 2, 24); ctx.fillStyle = c[g.col]; ctx.beginPath(); ctx.moveTo(px, g.y - 22); ctx.lineTo(px + (px < g.x ? -12 : 12), g.y - 16); ctx.lineTo(px, g.y - 10); ctx.fill() }); ctx.globalAlpha = 1 });
+  trees.forEach(t => { ctx.fillStyle = c.g; ctx.beginPath(); ctx.moveTo(t.x, t.y - 22); ctx.lineTo(t.x + 12, t.y + 4); ctx.lineTo(t.x - 12, t.y + 4); ctx.fill(); ctx.fillStyle = c.muted; ctx.fillRect(t.x - 2, t.y + 4, 4, 6) });
+  if (!(inv > 0 && Math.floor(inv * 10) % 2)) { ctx.save(); ctx.translate(x, SY); ctx.rotate(Math.max(-.6, Math.min(.6, -vx / 300))); ctx.fillStyle = c.accent; ctx.fillRect(-9, 0, 3, 18); ctx.fillRect(6, 0, 3, 18); ctx.restore(); G.av(ctx, x, SY + 2, 9, { look: Math.PI / 2, rot: Math.max(-.4, Math.min(.4, -vx / 400)) }) }
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+const mv = e => tx = G.pos(e, cv, W, H).x;
+cv.addEventListener('pointerdown', mv); cv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType != 'mouse') mv(e) });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Slalom', 'Pass between the flags. Missing a gate costs a life.', start);
+</script>
+</body>
+</html>

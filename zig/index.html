@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zig · Argun Games</title>
+<meta name="description" content="Tap to turn. Stay on the path. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Zig</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Tap or space to switch direction at each corner</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, PW = 34, STEP = 34, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let pts, ball, dir, cam, score, halt, alive = false, gems, fallT = 0;
+function extend() {
+  while (pts[pts.length - 1].y > cam - H) {
+    const p = pts[pts.length - 1], d = pts.length % 2 ? 1 : -1;
+    let n = 1 + G.rnd(4); const room = d > 0 ? (W - 40 - p.x) / STEP : (p.x - 40) / STEP; n = Math.max(1, Math.min(n, Math.floor(room)));
+    const q = { x: p.x + d * n * STEP, y: p.y - n * STEP }; pts.push(q);
+    if (Math.random() < .35) { const k = Math.random(); gems.push({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }) }
+  }
+}
+function reset() { pts = [{ x: W / 2, y: H - 60 }, { x: W / 2 + 1, y: H - 140 }]; pts[1] = { x: W / 2, y: H - 140 }; ball = { x: W / 2, y: H - 100 }; dir = 0; cam = 0; score = 0; gems = []; fallT = 0; G.score(0); pts.push({ x: W / 2 + STEP * 2, y: H - 140 - STEP * 2 }); extend() }
+function segDist(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)); return Math.hypot(a.x + k * dx - p.x, a.y + k * dy - p.y) }
+function onPath(p) { for (let i = 0; i < pts.length - 1; i++) { if (pts[i + 1].y > p.y + 60 || pts[i].y < p.y - 60) continue; if (segDist(p, pts[i], pts[i + 1]) < PW / 2 + 2) return true } return false }
+function tap() { if (!alive || fallT) return; dir = dir === 0 ? 1 : -dir; G.tone(dir > 0 ? 520 : 440, .04, 'triangle', .06); if (dir) G.score(++score) }
+function tick(dt) {
+  if (fallT) { fallT -= dt; if (fallT <= 0) { halt(); G.best(score); return G.overlay('Fell off', `Score ${score}`, start) } draw(); return }
+  const sp = 150 + Math.min(170, score * 2);
+  if (dir) { ball.x += dir * sp * dt * .7071; ball.y -= sp * dt * .7071 } else ball.y -= sp * dt;
+  if (!onPath(ball)) { fallT = .5; alive = false; G.vibe(50); G.sfx('over') }
+  for (const g of gems) if (!g.got && Math.hypot(g.x - ball.x, g.y - ball.y) < 16) { g.got = 1; score += 2; G.score(score); G.sfx('pop') }
+  const want = ball.y - H * .65; cam += (want - cam) * Math.min(1, dt * 4);
+  extend(); pts = pts.filter((p, i) => i >= pts.length - 2 || pts[i + 1].y < cam + H + 80); gems = gems.filter(g => g.y < cam + H + 30);
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  G.text(ctx, score, W / 2, 80, 72, c.tile, 700);
+  ctx.save(); ctx.translate(0, -cam);
+  ctx.strokeStyle = c.tile; ctx.lineWidth = PW; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath(); pts.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](p.x, p.y)); ctx.stroke();
+  ctx.strokeStyle = c.line; ctx.lineWidth = 2; ctx.stroke();
+  gems.forEach(g => { if (!g.got) { ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(Math.PI / 4); G.rr(ctx, -5, -5, 10, 10, 2, c.v); ctx.restore() } });
+  const s = fallT ? fallT / .5 : 1; G.av(ctx, ball.x, ball.y, 10 * s, { look: dir ? (dir > 0 ? -Math.PI / 4 : -Math.PI * 3 / 4) : -Math.PI / 2, mood: fallT ? 'saskin' : null });
+  ctx.restore();
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); tap() });
+addEventListener('keydown', e => { if (e.key == ' ' || e.key == 'Enter') { e.preventDefault(); if (!e.repeat) tap() } });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Zig', 'Your first tap starts the zigzag.', start);
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Code · Argun Games</title>
+<meta name="description" content="Crack the secret colour code. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Code</b><small>Argun Games</small></div><div class="stats"><span>Guess<b id="score">0</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<style>
+.cd{display:flex;flex-direction:column;gap:6px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.cr{display:grid;grid-template-columns:22px repeat(4,1fr) 44px;gap:8px;align-items:center;padding:4px 6px;border-radius:12px;transition:background .2s}
+.cr.cur{background:var(--tile)}
+.cr>small{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.slot{aspect-ratio:1;max-height:38px;justify-self:center;width:100%;max-width:38px;border-radius:50%;background:var(--c,transparent);box-shadow:inset 0 0 0 2px var(--line);transition:transform .2s var(--spring)}
+.slot.f{box-shadow:none;animation:pop .25s var(--spring)}
+.fb{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:28px;justify-self:end}
+.fb i{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.fb i.b{background:var(--fg)}
+.fb i.w{background:var(--card);box-shadow:inset 0 0 0 2px var(--fg)}
+.cpal{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.cpal button{width:46px;height:46px;border-radius:50%;background:var(--c);transition:transform .2s var(--spring)}
+.cpal button:active{transform:scale(.88)}
+.secret .slot{box-shadow:none;background:var(--tile)}
+</style>
+<div class="board" style="--w:400px;--ar:.78;--chrome:390px"><div class="cd" id="g"></div><div id="overlay" hidden></div></div>
+<div class="cpal" id="pal"></div>
+<div class="row"><button class="btn" id="del">⌫ Delete</button><button class="btn pri" id="ok">Check</button></div>
+<p class="hint">● right colour, right spot · ○ right colour, wrong spot · colours can repeat</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const COL = ['o', 'y', 'g', 'b', 'v', 'p'], ROWS = 8, L = 4, el = G.$('g'), pal = G.$('pal');
+let secret, rows, cur, done;
+pal.innerHTML = COL.map((k, i) => `<button data-i="${i}" style="--c:var(--${k})" aria-label="${k}"></button>`).join('');
+function reset() { secret = [...Array(L)].map(() => G.rnd(6)); rows = []; cur = []; done = false; G.score(0); render() }
+function fb(g) { let b = 0, w = 0; const s = secret.slice(), q = g.slice(); q.forEach((v, i) => { if (v == s[i]) { b++; s[i] = q[i] = -1 } }); q.forEach(v => { if (v < 0) return; const j = s.indexOf(v); if (j >= 0) { w++; s[j] = -1 } }); return { b, w } }
+function render() {
+  let h = '';
+  for (let r = 0; r < ROWS; r++) {
+    const g = r < rows.length ? rows[r].g : r == rows.length ? cur : [], f = rows[r] && rows[r].f;
+    h += `<div class="cr${r == rows.length && !done ? ' cur' : ''}"><small>${r + 1}</small>${[0, 1, 2, 3].map(i => `<span class="slot${g[i] != null ? ' f' : ''}" ${g[i] != null ? `style="--c:var(--${COL[g[i]]})"` : ''}></span>`).join('')}<span class="fb">${f ? [...Array(L)].map((_, i) => `<i class="${i < f.b ? 'b' : i < f.b + f.w ? 'w' : ''}"></i>`).join('') : ''}</span></div>`;
+  }
+  el.innerHTML = h;
+  G.$('ok').disabled = cur.length < L || done;
+}
+function add(i) { if (done || cur.length >= L) return; cur.push(i); G.sfx('tap'); render() }
+function check() {
+  if (cur.length < L || done) return;
+  const f = fb(cur); rows.push({ g: cur, f }); cur = []; G.score(rows.length); render();
+  if (f.b == L) { done = true; G.best(rows.length, true); setTimeout(() => G.overlay('Cracked!', `In ${rows.length} guess${rows.length > 1 ? 'es' : ''}`, reset), 500) }
+  else if (rows.length >= ROWS) { done = true; setTimeout(() => G.overlay('Locked out', `The code was ${secret.map(k => `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--${COL[k]});vertical-align:-1px"></span>`).join(' ')}`, reset), 400) }
+}
+pal.onclick = e => { const b = e.target.closest('button'); if (b) add(+b.dataset.i) };
+G.$('del').onclick = () => { cur.pop(); render() };
+G.$('ok').onclick = check;
+addEventListener('keydown', e => { const i = '123456'.indexOf(e.key); if (i >= 0) add(i); else if (e.key == 'Backspace') { cur.pop(); render() } else if (e.key == 'Enter') check() });
+G.best(null, true); reset();
+</script>
+</body>
+</html>

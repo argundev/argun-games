@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Letters · Argun Games</title>
+<meta name="description" content="Guess the word one letter at a time. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Letters</b><small>Argun Games</small></div><div class="stats"><span>Streak<b id="score">0</b></span><span>Lives<b id="lives">6</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<style>
+.lw{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;aspect-ratio:1.5;padding:20px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.word{display:flex;gap:clamp(4px,1.4vw,8px);flex-wrap:wrap;justify-content:center}
+.word span{width:clamp(30px,9vw,44px);height:clamp(40px,11vw,54px);border-bottom:3px solid var(--fg);display:grid;place-items:center;font-size:clamp(22px,6vw,30px);font-weight:700;text-transform:uppercase}
+.word span.r{animation:pop .35s var(--spring)}
+.word span.miss{color:var(--accent)}
+.hearts{display:flex;gap:6px}
+.hearts i{width:12px;height:12px;border-radius:50%;background:var(--accent);transition:transform .3s var(--spring),opacity .3s}
+.hearts i.off{transform:scale(.5);opacity:.2}
+.cat{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.kb{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;width:min(100%,500px)}
+.kb button{height:46px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:16px;text-transform:uppercase;transition:transform .15s var(--spring),background .2s,color .2s,opacity .2s}
+.kb button:active{transform:scale(.9)}
+.kb button.y{background:var(--g);color:#fff;border-color:var(--g)}
+.kb button.n{opacity:.25}
+.kb .sp{grid-column:span 1}
+</style>
+<div class="board" style="--w:500px;--ar:1.5;--chrome:330px"><div class="lw" id="g"><span class="cat" id="cat" data-notr></span><div class="word" id="word" data-notr></div><div class="hearts" id="hearts"></div></div><div id="overlay" hidden></div></div>
+<div class="kb" id="kb" data-notr></div>
+<p class="hint">Type or tap letters · six mistakes and it's over</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W_EN = {
+  Animals: 'tiger zebra panda koala otter eagle shark whale camel horse rabbit monkey parrot turtle donkey falcon beaver jaguar lizard spider',
+  Food: 'pizza pasta bread mango lemon cherry cookie butter cheese tomato carrot banana noodle pepper waffle salad grape melon honey olive',
+  Places: 'beach river island desert forest castle museum garden bridge harbor canyon valley tunnel market planet galaxy temple palace meadow volcano',
+  Things: 'pencil guitar rocket camera mirror candle ladder wallet basket button bottle jacket pillow helmet magnet rubber window anchor hammer compass',
+  Verbs: 'dance laugh build write swing climb paint dream float shine travel listen wonder gather follow borrow invent juggle wander whisper'
+};
+const W_TR = {
+  Hayvanlar: 'kaplan zebra panda koala kartal köpek balina deve tavşan maymun papağan kaplumbağa eşek şahin kunduz kertenkele örümcek tilki sincap',
+  Yiyecek: 'pizza makarna ekmek mango limon kiraz kurabiye tereyağı peynir domates havuç muz biber salata üzüm kavun zeytin börek simit',
+  Yerler: 'plaj nehir ada çöl orman kale müze bahçe köprü liman kanyon vadi tünel pazar gezegen galaksi tapınak saray çayır volkan',
+  Eşyalar: 'kalem gitar roket kamera ayna mum merdiven cüzdan sepet düğme şişe ceket yastık kask mıknatıs silgi pencere çapa çekiç pusula',
+  Fiiller: 'gülmek yazmak tırmanmak boyamak uçmak dinlemek gezmek koşmak zıplamak yüzmek okumak çizmek uyumak saklamak'
+};
+const TRL = (window.I18N && I18N.lang === 'tr'), W = TRL ? W_TR : W_EN, LOW = c => c.toLocaleLowerCase(TRL ? 'tr' : 'en');
+const kb = G.$('kb'), word = G.$('word'), hearts = G.$('hearts');
+let w, got, lives, streak = 0, done;
+kb.innerHTML = (TRL ? 'ertyuıopğüasdfghjklşizcvbnmöç' : 'qwertyuiopasdfghjklzxcvbnm').split('').map((l, i) => (!TRL && i == 19 ? '<span class="sp"></span>' : '') + `<button data-l="${l}">${l}</button>`).join('');
+function next() {
+  const cat = G.pick(Object.keys(W)); w = G.pick(W[cat].split(' ')); got = new Set(); lives = 6; done = false;
+  G.$('cat').textContent = cat; G.set('lives', 6); kb.querySelectorAll('button').forEach(b => b.className = '');
+  word.innerHTML = [...w].map(() => '<span></span>').join(''); hearts.innerHTML = '<i></i>'.repeat(6);
+}
+function guess(l) {
+  if (done || got.has(l)) return; got.add(l);
+  const b = kb.querySelector(`[data-l="${l}"]`);
+  if (w.includes(l)) {
+    b.className = 'y'; G.sfx('tap');
+    [...w].forEach((ch, i) => { if (ch == l) { const s = word.children[i]; s.textContent = l; s.classList.add('r') } });
+    if ([...w].every(ch => got.has(ch))) { done = true; G.score(++streak); G.best(streak); G.sfx('win'); setTimeout(next, 1100) }
+  } else {
+    b.className = 'n'; lives--; G.set('lives', lives); hearts.children[5 - lives].classList.add('off'); G.sfx('bad'); G.vibe(25);
+    if (!lives) { done = true; [...w].forEach((ch, i) => { const s = word.children[i]; if (!s.textContent) { s.textContent = ch; s.classList.add('miss') } }); const s = streak; streak = 0; G.score(0); setTimeout(() => G.overlay('Out of lives', `The word was “${w}” · streak ${s}`, next), 900) }
+  }
+}
+kb.onclick = e => { const b = e.target.closest('button'); if (b) guess(b.dataset.l) };
+addEventListener('keydown', e => { if (/^[a-zçğıöşüi̇]$/i.test(e.key) && !e.metaKey && !e.ctrlKey) guess(LOW(e.key)) });
+G.best(); next();
+</script>
+</body>
+</html>

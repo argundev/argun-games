@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slice · Argun Games</title>
+<meta name="description" content="Swipe through dots. Avoid the bombs. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Slice</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Lives<b id="lives">3</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:420px;--ar:.75"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Swipe or drag across the dots · don't touch the dark bombs</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 480, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let fr, halves, trail, score, lives, t, el, halt, down = false, last = null, alive = false;
+function reset() { fr = []; halves = []; trail = []; score = 0; lives = 3; t = .6; el = 0; G.score(0); G.set('lives', 3) }
+function toss() {
+  const n = 1 + G.rnd(Math.min(4, 1 + el / 15));
+  for (let i = 0; i < n; i++) {
+    const x = 40 + Math.random() * (W - 80), bomb = Math.random() < Math.min(.28, .1 + el / 200);
+    fr.push({ x, y: H + 20, vx: (W / 2 - x) * (.4 + Math.random() * .5), vy: -(560 + Math.random() * 160), r: bomb ? 15 : 17 + Math.random() * 6, bomb, col: G.pick(['o', 'y', 'g', 'b', 'v', 'p']), rot: 0 });
+  }
+}
+function segHit(a, b, p, r) { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)), x = a.x + k * dx - p.x, y = a.y + k * dy - p.y; return x * x + y * y < r * r }
+function cut(a, b) {
+  for (const f of fr) if (!f.dead && segHit(a, b, f, f.r + 4)) {
+    f.dead = 1;
+    if (f.bomb) { lives = 0; G.vibe(60); return }
+    G.score(++score); G.sfx('pop'); G.vibe(8);
+    const ang = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
+    [-1, 1].forEach(s => halves.push({ x: f.x, y: f.y, vx: f.vx + Math.cos(ang) * 90 * s, vy: f.vy * .3 + Math.sin(ang) * 90 * s, r: f.r, a: ang + (s < 0 ? Math.PI : 0), col: f.col, l: 1 }));
+  }
+}
+function tick(dt) {
+  el += dt;
+  if ((t -= dt) <= 0) { toss(); t = Math.max(.7, 1.6 - el / 60) }
+  for (const f of fr) { f.vy += 700 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += dt; if (!f.dead && f.vy > 0 && f.y > H + 30) { f.dead = 1; if (!f.bomb) { lives--; G.set('lives', Math.max(0, lives)); G.sfx('bad') } } }
+  fr = fr.filter(f => !f.dead);
+  halves = halves.filter(h => { h.vy += 700 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.l -= dt * .9; return h.l > 0 && h.y < H + 40 });
+  trail = trail.filter(p => (p.l -= dt * 5) > 0);
+  if (lives <= 0) { alive = false; halt(); draw(); G.best(score); return G.overlay('Game over', `You sliced ${score}`, start) }
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  G.text(ctx, score, W / 2, H / 2, 110, c.tile, 700);
+  halves.forEach(h => { ctx.globalAlpha = h.l; ctx.fillStyle = c[h.col]; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, h.a, h.a + Math.PI); ctx.fill() }); ctx.globalAlpha = 1;
+  fr.forEach(f => {
+    if (f.bomb) { G.dot(ctx, f.x, f.y, f.r, c.fg); ctx.strokeStyle = c.accent; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(f.x, f.y, f.r - 5, f.rot * 4, f.rot * 4 + 3); ctx.stroke() }
+    else { G.dot(ctx, f.x, f.y, f.r, c[f.col]); G.dot(ctx, f.x - f.r * .3, f.y - f.r * .3, f.r * .25, 'rgba(255,255,255,.5)') }
+  });
+  if (trail.length > 1) { ctx.lineCap = 'round'; for (let i = 1; i < trail.length; i++) { ctx.globalAlpha = trail[i].l; ctx.strokeStyle = c.fg; ctx.lineWidth = 2 + trail[i].l * 4; ctx.beginPath(); ctx.moveTo(trail[i - 1].x, trail[i - 1].y); ctx.lineTo(trail[i].x, trail[i].y); ctx.stroke() } ctx.globalAlpha = 1 }
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { down = true; last = G.pos(e, cv, W, H); trail.push({ ...last, l: 1 }) });
+cv.addEventListener('pointermove', e => { if (!down && e.pointerType != 'mouse') return; const p = G.pos(e, cv, W, H); if (last && alive) cut(last, p); last = p; trail.push({ ...p, l: 1 }); if (trail.length > 18) trail.shift() });
+addEventListener('pointerup', () => { down = false; last = null });
+cv.addEventListener('pointerleave', () => last = null);
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Slice', 'Miss three dots and the game ends. One bomb ends it now.', start);
+</script>
+</body>
+</html>

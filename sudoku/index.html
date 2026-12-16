@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sudoku · Argun Games</title>
+<meta name="description" content="Every row, column and box: 1 to 9. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Sudoku</b><small>Argun Games</small></div><div class="stats"><span>Mistakes<b id="mis">0</b></span><span>Time<b id="time">0</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<style>
+.sd{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1;background:var(--card);border:2px solid var(--fg);border-radius:14px;overflow:hidden}
+.sd button{border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:clamp(15px,4.6vw,22px);font-weight:500;color:var(--b);transition:background .15s}
+.sd button.g{color:var(--fg);font-weight:600}
+.sd button:nth-child(9n+3),.sd button:nth-child(9n+6){border-right:2px solid var(--fg)}
+.sd button:nth-child(9n){border-right:0}
+.sd button:nth-child(n+19):nth-child(-n+27),.sd button:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--fg)}
+.sd button:nth-child(n+73){border-bottom:0}
+.sd button.h{background:color-mix(in srgb,var(--b) 7%,var(--card))}
+.sd button.same{background:color-mix(in srgb,var(--b) 18%,var(--card))}
+.sd button.sel{background:color-mix(in srgb,var(--b) 30%,var(--card))}
+.sd button.bad{color:var(--accent);animation:shake .3s}
+.sd button.pop{animation:pop .4s var(--spring)}
+.nums{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;width:min(100%,460px)}
+.nums button{height:48px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-family:var(--mono);font-size:19px;font-weight:600;transition:transform .15s var(--spring)}
+.nums button:active{transform:scale(.9)}
+.nums button.gone{opacity:.25}
+@media (max-width:420px){.nums{grid-template-columns:repeat(5,1fr)}.nums button{height:42px}}
+</style>
+<div class="board" style="--w:460px;--chrome:300px"><div class="sd" id="g"></div><div id="overlay" hidden></div></div>
+<div class="nums" id="nums"></div>
+<p class="hint">Pick a cell, then a number · keyboard 1–9 and arrows work too</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const el = G.$('g'), np = G.$('nums');
+el.innerHTML = '<button></button>'.repeat(81);
+np.innerHTML = [1,2,3,4,5,6,7,8,9].map(n => `<button data-n="${n}">${n}</button>`).join('') + '<button data-n="0">⌫</button>';
+const cs = [...el.children];
+let sol, puz, cur, sel = -1, mis, t0, ti, done;
+const rc = i => [i / 9 | 0, i % 9];
+const peers = i => { const [r, c] = rc(i), out = []; for (let k = 0; k < 81; k++) { const [a, b] = rc(k); if (k != i && (a == r || b == c || ((a / 3 | 0) == (r / 3 | 0) && (b / 3 | 0) == (c / 3 | 0)))) out.push(k) } return out };
+const P = [...Array(81).keys()].map(peers);
+const ok = (g, i, v) => P[i].every(k => g[k] != v);
+function fill(g) { const i = g.indexOf(0); if (i < 0) return true; for (const v of G.shuffle([1,2,3,4,5,6,7,8,9])) if (ok(g, i, v)) { g[i] = v; if (fill(g)) return true } g[i] = 0; return false }
+function count(g, lim = 2) {
+  let best = -1, bc = 10;
+  for (let i = 0; i < 81; i++) if (!g[i]) { let n = 0; for (let v = 1; v <= 9; v++) if (ok(g, i, v)) n++; if (n < bc) { bc = n; best = i; if (!n) return 0 } }
+  if (best < 0) return 1;
+  let s = 0; for (let v = 1; v <= 9 && s < lim; v++) if (ok(g, best, v)) { g[best] = v; s += count(g, lim - s); g[best] = 0 }
+  return s;
+}
+function make() {
+  sol = Array(81).fill(0); fill(sol); puz = sol.slice();
+  let removed = 0;
+  for (const i of G.shuffle([...Array(81).keys()])) { if (removed >= 46) break; const v = puz[i]; puz[i] = 0; if (count(puz.slice()) != 1) puz[i] = v; else removed++ }
+  cur = puz.slice(); mis = 0; sel = -1; done = false; G.set('mis', 0); clearInterval(ti); t0 = Date.now(); G.set('time', 0);
+  ti = setInterval(() => G.set('time', fmt((Date.now() - t0) / 1000 | 0)), 1000);
+  paint();
+}
+const fmt = s => s < 60 ? s : `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`;
+function paint() {
+  const sv = sel >= 0 ? cur[sel] : 0, sp = sel >= 0 ? new Set(P[sel]) : new Set();
+  cs.forEach((c, i) => { c.textContent = cur[i] || ''; c.className = (puz[i] ? 'g ' : '') + (i == sel ? 'sel' : sv && cur[i] == sv ? 'same' : sp.has(i) ? 'h' : '') });
+  const cnt = {}; cur.forEach(v => v && (cnt[v] = (cnt[v] || 0) + 1));
+  np.querySelectorAll('button').forEach(b => b.classList.toggle('gone', cnt[b.dataset.n] >= 9));
+}
+function put(n) {
+  if (done || sel < 0 || puz[sel]) return;
+  if (!n) { cur[sel] = 0; return paint() }
+  if (n != sol[sel]) { mis++; G.set('mis', mis); G.sfx('bad'); G.vibe(30); cur[sel] = n; paint(); cs[sel].classList.add('bad'); const s = sel; setTimeout(() => { if (cur[s] == n) { cur[s] = 0; paint() } }, 700); return }
+  cur[sel] = n; G.sfx('tap'); paint(); cs[sel].classList.add('pop');
+  if (cur.every((v, i) => v == sol[i])) { done = true; clearInterval(ti); const s = (Date.now() - t0) / 1000 | 0; G.best(s, true); setTimeout(() => G.overlay('Solved!', `${fmt(s)} · ${mis} mistakes`, make, 'New puzzle'), 500) }
+}
+cs.forEach((c, i) => c.onclick = () => { sel = i; paint() });
+np.onclick = e => { const b = e.target.closest('button'); if (b) put(+b.dataset.n) };
+addEventListener('keydown', e => {
+  if (/^[1-9]$/.test(e.key)) put(+e.key);
+  else if (e.key == 'Backspace' || e.key == 'Delete' || e.key == '0') put(0);
+  else { const m = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); sel = sel < 0 ? 40 : (sel + m + 81) % 81; paint() } }
+});
+const bt = G.best(null, true); if (bt) G.$('best').textContent = fmt(bt);
+make();
+</script>
+</body>
+</html>

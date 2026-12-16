@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dash · Argun Games</title>
+<meta name="description" content="Jump the spikes. Keep running. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Dash</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:720px;--ar:1.7778"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Tap, click or space to jump · hold for a higher jump</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 480, H = 270, GY = 222, S = 22, X = 80, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let y, vy, rot, obs, speed, dist, next, halt, hold = false, ground = true, score, dust, alive = false;
+function reset() { y = GY - S; vy = 0; rot = 0; obs = []; speed = 260; dist = 0; next = 1.2; score = 0; dust = []; G.score(0) }
+function jump() { if (alive && ground) { vy = -560; ground = false; G.sfx('tap') } }
+function tick(dt) {
+  speed = Math.min(620, speed + dt * 9); dist += speed * dt;
+  const s = Math.floor(dist / 100); if (s != score) { score = s; G.set('score', s); if (s % 10 == 0) G.sfx('score') }
+  vy += (hold && vy < 0 ? 1500 : 2600) * dt; y += vy * dt;
+  if (y >= GY - S) { if (!ground) for (let i = 0; i < 5; i++) dust.push({ x: X, y: GY, vx: -Math.random() * 120, vy: -Math.random() * 80, l: 1 }); y = GY - S; vy = 0; ground = true; rot = Math.round(rot / (Math.PI / 2)) * Math.PI / 2 }
+  else rot += dt * 7;
+  next -= dt;
+  if (next <= 0) {
+    const n = 1 + (Math.random() < Math.min(.5, dist / 8000) ? 1 : 0) + (Math.random() < Math.min(.25, dist / 20000) ? 1 : 0);
+    for (let i = 0; i < n; i++) obs.push({ x: W + i * 18, w: 18, h: 20 + G.rnd(12) });
+    if (Math.random() < .2 && dist > 2000) obs.push({ x: W + 120, w: 46, h: 14, block: 1 });
+    next = .65 + Math.random() * .9 - Math.min(.3, dist / 20000);
+  }
+  obs.forEach(o => o.x -= speed * dt); obs = obs.filter(o => o.x > -60);
+  for (const o of obs) if (X + S - 4 > o.x + 4 && X + 4 < o.x + o.w - 4 && y + S > GY - o.h + 6) return die();
+  dust = dust.filter(d => { d.x += d.vx * dt; d.y += d.vy * dt; d.l -= dt * 2.5; return d.l > 0 });
+  draw();
+}
+function die() { alive = false; halt(); draw(); G.best(score); G.overlay('Crashed', `Distance ${score}`, start) }
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = c.line; for (let i = 0; i < 12; i++) { const px = ((i * 70 - dist * .3) % (W + 70) + W + 70) % (W + 70) - 35; ctx.fillRect(px, GY + 14 + (i % 3) * 8, 18, 2) }
+  ctx.fillStyle = c.fg; ctx.fillRect(0, GY, W, 2);
+  obs.forEach(o => { ctx.fillStyle = c.accent; if (o.block) G.rr(ctx, o.x, GY - o.h, o.w, o.h, 3, c.accent); else { ctx.beginPath(); ctx.moveTo(o.x, GY); ctx.lineTo(o.x + o.w / 2, GY - o.h); ctx.lineTo(o.x + o.w, GY); ctx.fill() } });
+  dust.forEach(d => { ctx.globalAlpha = d.l; G.dot(ctx, d.x, d.y, 2, c.muted) }); ctx.globalAlpha = 1;
+  G.av(ctx, X + S / 2, y + S / 2 + 1, S * .62, { look: 0, sy: ground ? 1 : 1.08, mood: ground ? null : 'mutlu' });
+}
+function start() { reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { e.preventDefault(); hold = true; jump() });
+addEventListener('pointerup', () => hold = false);
+addEventListener('keydown', e => { if ([' ', 'ArrowUp', 'w'].includes(e.key)) { e.preventDefault(); if (!e.repeat) { hold = true; jump() } } });
+addEventListener('keyup', e => { if ([' ', 'ArrowUp', 'w'].includes(e.key)) hold = false });
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Dash', 'It gets faster the further you go.', start);
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hoops · Argun Games</title>
+<meta name="description" content="Flick the ball through the hoop. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Hoops</b><small>Argun Games</small></div><div class="stats"><span>Score<b id="score">0</b></span><span>Lives<b id="lives">3</b></span><span>Best<b id="best">0</b></span></div></header>
+<main class="stage">
+<div class="board" style="--w:400px;--ar:.6667"><canvas id="c"></canvas><div id="overlay" hidden></div></div>
+<p class="hint">Swipe up from the ball to shoot · aim with the angle of your swipe</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const W = 360, H = 540, BR = 18, RIM = 34, ctx = G.canvas('c', W, H), c = G.c, cv = G.$('c');
+let ball, hoop, score, lives, halt, alive = false, swipe = null, flying = false, passed, net = 0, msg = 0, streak = 0;
+function place() { ball = { x: 80 + Math.random() * (W - 160), y: H - 70, vx: 0, vy: 0, s: 1 }; flying = false; passed = false }
+function reset() { hoop = { x: W / 2, y: 170, v: 0 }; score = 0; lives = 3; streak = 0; G.score(0); G.set('lives', 3); place() }
+function tick(dt) {
+  if (score >= 5) { if (!hoop.v) hoop.v = 60 + Math.min(80, score * 3); hoop.x += hoop.v * dt; if (hoop.x < 70 || hoop.x > W - 70) hoop.v = -hoop.v }
+  net = Math.max(0, net - dt * 3); msg = Math.max(0, msg - dt);
+  if (flying) {
+    const py = ball.y;
+    ball.vy += 1500 * dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.s = Math.max(.72, ball.s - dt * .5);
+    if (ball.x < BR || ball.x > W - BR) ball.vx = -ball.vx;
+    for (const ex of [hoop.x - RIM, hoop.x + RIM]) { const dx = ball.x - ex, dy = ball.y - hoop.y, d = Math.hypot(dx, dy), rr = BR * ball.s + 3; if (ball.vy > 0 && d < rr) { const nx = dx / d, ny = dy / d, dot = ball.vx * nx + ball.vy * ny; if (dot < 0) { ball.vx -= 1.7 * dot * nx; ball.vy -= 1.7 * dot * ny } ball.x = ex + nx * rr; ball.y = hoop.y + ny * rr; G.sfx('hit') } }
+    if (!passed && ball.vy > 0 && py < hoop.y && ball.y >= hoop.y && Math.abs(ball.x - hoop.x) < RIM - 4) { passed = true; streak++; score += streak > 2 ? 2 : 1; G.score(score); net = 1; msg = 1; G.vibe(15) }
+    if (ball.y > H + 40) { if (!passed) { lives--; streak = 0; G.set('lives', Math.max(0, lives)); G.sfx('bad') } if (lives <= 0) { alive = false; halt(); G.best(score); return G.overlay('Game over', `${score} points`, start) } place() }
+  }
+  draw();
+}
+function draw() {
+  ctx.fillStyle = c.card; ctx.fillRect(0, 0, W, H);
+  G.text(ctx, score, W / 2, H / 2 + 40, 110, c.tile, 700);
+  G.rr(ctx, hoop.x - 60, hoop.y - 95, 120, 80, 8, c.tile); ctx.strokeStyle = c.line; ctx.lineWidth = 3; ctx.strokeRect(hoop.x - 22, hoop.y - 50, 44, 34);
+  const behind = flying && ball.vy > 0 && ball.y < hoop.y;
+  const drawBall = () => { ctx.save(); ctx.translate(ball.x, ball.y); ctx.scale(ball.s, ball.s); G.dot(ctx, 0, 0, BR, c.o); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-BR, 0); ctx.lineTo(BR, 0); ctx.moveTo(0, -BR); ctx.lineTo(0, BR); ctx.stroke(); ctx.restore() };
+  if (behind) drawBall();
+  ctx.strokeStyle = c.muted; ctx.lineWidth = 1.5; const sw = net * 6;
+  for (let i = 0; i <= 4; i++) { const x0 = hoop.x - RIM + i * RIM / 2; ctx.beginPath(); ctx.moveTo(x0, hoop.y); ctx.lineTo(hoop.x - RIM * .6 + i * RIM * .3, hoop.y + 34 + sw); ctx.stroke() }
+  ctx.strokeStyle = c.accent; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hoop.x - RIM, hoop.y); ctx.lineTo(hoop.x + RIM, hoop.y); ctx.stroke();
+  if (!behind) drawBall();
+  if (swipe && !flying) { ctx.globalAlpha = .4; ctx.strokeStyle = c.fg; ctx.lineWidth = 3; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(swipe.x, swipe.y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1 }
+  if (msg) { ctx.globalAlpha = msg; G.text(ctx, streak > 2 ? 'On fire! +2' : 'Swish!', W / 2, hoop.y - 120, 20, c.g, 700); ctx.globalAlpha = 1 }
+}
+function start() { halt && halt(); reset(); alive = true; halt = G.loop(tick) }
+cv.addEventListener('pointerdown', e => { if (!alive || flying) return; const p = G.pos(e, cv, W, H); swipe = { sx: p.x, sy: p.y, x: p.x, y: p.y, t: performance.now() } });
+cv.addEventListener('pointermove', e => { if (swipe) { const p = G.pos(e, cv, W, H); swipe.x = p.x; swipe.y = p.y } });
+addEventListener('pointerup', () => {
+  if (!swipe || flying) return swipe = null;
+  const dx = swipe.x - swipe.sx, dy = swipe.y - swipe.sy; swipe = null;
+  if (dy > -30) return;
+  const a = Math.atan2(dy, dx), need = Math.sqrt(2 * 1500 * (ball.y - hoop.y + 60));
+  ball.vx = Math.cos(a) * need * 1.05; ball.vy = -need * (0.92 + Math.min(.25, -dy / 1200)); ball.vx = Math.max(-500, Math.min(500, dx * 2.2));
+  flying = true; G.sfx('tap');
+});
+G.redraw = draw; reset(); draw(); G.best();
+G.overlay('Hoops', 'Three in a row and baskets are worth double.', start);
+</script>
+</body>
+</html>

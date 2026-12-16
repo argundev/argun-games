@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Find · Argun Games</title>
+<meta name="description" content="Find the hidden words in the grid. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Find</b><small>Argun Games</small></div><div class="stats"><span>Found<b id="score">0</b></span><span>Time<b id="time">0</b></span><span>Best<b id="best">—</b></span></div></header>
+<main class="stage">
+<style>
+.ws{position:relative;display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);touch-action:none}
+.ws span{position:relative;z-index:1;display:grid;place-items:center;font-weight:600;font-size:clamp(16px,5vw,24px);text-transform:uppercase;border-radius:10px;transition:color .2s}
+.ws span.sel{color:#fff}
+.ws span.got{color:var(--fg)}
+.ws .hl{position:absolute;z-index:0;height:calc((100% - 16px) / 8 * .78);border-radius:999px;transform-origin:calc((100% - 16px) / 8 * .39) 50%;pointer-events:none}
+.wl{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;max-width:460px}
+.wl span{font-weight:600;font-size:14px;letter-spacing:.04em;text-transform:uppercase;transition:color .3s,opacity .3s}
+.wl span.got{text-decoration:line-through;opacity:.35}
+</style>
+<div class="board" style="--w:440px;--chrome:280px"><div class="ws" id="g" data-notr></div><div id="overlay" hidden></div></div>
+<div class="wl" id="wl" data-notr></div>
+<p class="hint">Drag across a word — any direction, even backwards</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const N = 8, el = G.$('g'), wl = G.$('wl');
+const BANK_EN = 'apple tiger ocean river storm cloud piano flame grape lemon pearl stone smile dream light night water earth plant chair table house bread honey sugar candy music dance happy sunny green black white brown coral maple cedar olive mango peach berry melon zebra panda koala otter eagle shark whale camel horse robin raven crane swan moose bison lion bear wolf frog duck goat lamb star moon rain snow wind fire leaf tree rose lily fern sand wave'.split(' ');
+const TRL = (window.I18N && I18N.lang === 'tr');
+const BANK_TR = 'elma kaplan okyanus nehir fırtına bulut piyano alev üzüm limon inci taş gülüş rüya ışık gece toprak bitki masa ekmek şeker şarkı dans mutlu yeşil siyah beyaz mercan zeytin mango şeftali kavun zebra panda koala kartal balina deve kuzgun turna kuğu kurbağa ördek keçi kuzu yıldız yağmur rüzgar ateş yaprak ağaç zambak dalga kitap kalem bahçe deniz köprü'.split(' ');
+const BANK = TRL ? BANK_TR : BANK_EN;
+const DIRS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+const COLS = ['o', 'b', 'g', 'v', 'p', 'y'];
+let grid, words, found, sel, t0, ti, done;
+function build() {
+  for (let tries = 0; tries < 50; tries++) {
+    grid = Array(N * N).fill(''); words = []; const pool = G.shuffle(BANK.filter(w => w.length <= N));
+    for (const w of pool) {
+      if (words.length >= 6) break;
+      for (let k = 0; k < 60; k++) {
+        const [dr, dc] = G.pick(DIRS), r = G.rnd(N), c0 = G.rnd(N), er = r + dr * (w.length - 1), ec = c0 + dc * (w.length - 1);
+        if (er < 0 || er >= N || ec < 0 || ec >= N) continue;
+        const cells = [...w].map((_, i) => (r + dr * i) * N + c0 + dc * i);
+        if (cells.every((ci, i) => !grid[ci] || grid[ci] == w[i])) { cells.forEach((ci, i) => grid[ci] = w[i]); words.push({ w, cells }); break }
+      }
+    }
+    if (words.length >= 6) break;
+  }
+  const abc = TRL ? 'abcçdefgğhıijklmnoöprsştuüvyz' : 'abcdefghijklmnoprstuwy'; grid = grid.map(ch => ch || abc[G.rnd(abc.length)]);
+  found = new Set(); done = false; G.score(0);
+  el.innerHTML = grid.map((ch, i) => `<span data-i="${i}">${ch}</span>`).join('');
+  wl.innerHTML = words.map(w => `<span data-w="${w.w}">${w.w}</span>`).join('');
+  clearInterval(ti); t0 = Date.now(); G.set('time', 0); ti = setInterval(() => G.set('time', (Date.now() - t0) / 1000 | 0), 500);
+}
+function bar(a, b, col, cls) {
+  const ea = el.children[a].getBoundingClientRect(), eb = el.children[b].getBoundingClientRect(), r = el.getBoundingClientRect();
+  const x1 = ea.left + ea.width / 2 - r.left, y1 = ea.top + ea.height / 2 - r.top, x2 = eb.left + eb.width / 2 - r.left, y2 = eb.top + eb.height / 2 - r.top;
+  const h = ea.height * .78, d = Math.hypot(x2 - x1, y2 - y1);
+  const e = document.createElement('i'); e.className = 'hl ' + cls;
+  e.style.cssText = `left:${x1 - h / 2}px;top:${y1 - h / 2}px;width:${d + h}px;transform-origin:${h / 2}px 50%;transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad);background:${col}`;
+  el.append(e); return e;
+}
+function line(a, b) {
+  const ra = a / N | 0, ca = a % N, rb = b / N | 0, cb = b % N, dr = Math.sign(rb - ra), dc = Math.sign(cb - ca), n = Math.max(Math.abs(rb - ra), Math.abs(cb - ca));
+  if (!(ra == rb || ca == cb || Math.abs(rb - ra) == Math.abs(cb - ca))) return null;
+  return [...Array(n + 1)].map((_, i) => (ra + dr * i) * N + ca + dc * i);
+}
+const at = e => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.dataset && t.dataset.i != null ? +t.dataset.i : -1 };
+el.addEventListener('pointerdown', e => { const i = at(e); if (i < 0 || done) return; e.preventDefault(); sel = { a: i, b: i, bar: bar(i, i, 'var(--fg)', 'tmp') } });
+addEventListener('pointermove', e => { if (!sel) return; const i = at(e); if (i < 0 || i == sel.b || !line(sel.a, i)) return; sel.b = i; sel.bar.remove(); sel.bar = bar(sel.a, i, 'var(--fg)', 'tmp') });
+addEventListener('pointerup', () => {
+  if (!sel) return; const cells = line(sel.a, sel.b); sel.bar.remove();
+  const s = cells ? cells.map(i => grid[i]).join('') : '';
+  const w = words.find(x => !found.has(x.w) && (x.w == s || x.w == [...s].reverse().join('')));
+  if (w) {
+    found.add(w.w); const col = `color-mix(in srgb,var(--${COLS[found.size % COLS.length]}) 45%,transparent)`; bar(cells[0], cells[cells.length - 1], col, 'keep');
+    wl.querySelector(`[data-w="${w.w}"]`).classList.add('got'); G.score(found.size); G.vibe(10);
+    if (found.size == words.length) { done = true; clearInterval(ti); const t = (Date.now() - t0) / 1000 | 0; G.best(t, true); setTimeout(() => G.overlay('All found!', `${t} seconds`, build, 'New grid'), 500) }
+  } else if (cells && cells.length > 1) G.sfx('bad');
+  sel = null;
+});
+addEventListener('resize', () => { el.querySelectorAll('.keep').forEach(x => x.remove()); });
+G.best(null, true); build();
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Draw · Argun Games</title>
+<meta name="description" content="Hold the best cards and draw a poker hand. Play free on Argun Games.">
+<meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/base.css?v=20261216d">
+<link rel="stylesheet" href="../assets/game.css?v=20261216d">
+</head>
+<body>
+<header class="bar"><a class="back" href="../" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div class="ttl"><b>Draw</b><small>Argun Games</small></div><div class="stats"><span>Credits<b id="score">100</b></span><span>Bet<b id="bet">1</b></span><span>Best<b id="best">100</b></span></div></header>
+<main class="stage">
+<style>
+.vp{display:flex;flex-direction:column;gap:14px;padding:14px;background:color-mix(in srgb,var(--v) 9%,var(--card));border:1px solid var(--line);border-radius:var(--radius)}
+.pay{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:12px;color:var(--muted)}
+.pay b{font-family:var(--mono);text-align:right}
+.pay .on{color:var(--fg);font-weight:700}
+.hand{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(4px,1.4vw,8px)}
+.hand button{position:relative;aspect-ratio:5/7;border-radius:10px;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 14px -10px rgba(0,0,0,.4);display:flex;flex-direction:column;align-items:flex-start;padding:5px 7px;font-weight:700;font-size:clamp(14px,4vw,20px);line-height:1.05;transition:transform .25s var(--spring);animation:deal .35s var(--spring) both}
+.hand button.red{color:var(--accent)}
+.hand button .m{position:absolute;inset:0;display:grid;place-items:center;font-size:1.7em}
+.hand button.held{transform:translateY(-10px);box-shadow:0 0 0 3px var(--v)}
+.hand button.held::after{content:"HELD";position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.1em;color:var(--v)}
+.hand button.back{background:repeating-linear-gradient(45deg,var(--fg) 0 5px,color-mix(in srgb,var(--fg) 75%,var(--bg)) 5px 10px)}
+.hand button.back *{display:none}
+@keyframes deal{from{transform:translateY(-20px) rotate(-5deg);opacity:0}}
+.vmsg{text-align:center;font-weight:700;min-height:24px;margin-top:8px}
+</style>
+<div class="board" style="--w:480px;--ar:1.05;--chrome:270px"><div class="vp"><div class="pay" id="pay"></div><div class="hand" id="hand"></div><div class="vmsg" id="msg">Press Deal</div></div><div id="overlay" hidden></div></div>
+<div class="row"><button class="btn" id="betb">Bet 1</button><button class="btn pri" id="go">Deal</button></div>
+<p class="hint">Tap cards to hold them, then Draw cards · jacks or better pays · space to deal/draw</p>
+</main>
+<script src="../assets/i18n.js?v=20261216d"></script>
+<script src="../assets/argun.js?v=20261216d"></script>
+<script src="../assets/catalog.js?v=20261216d"></script>
+<script src="../assets/game.js?v=20261216d"></script>
+<script>
+const SU = ['♠', '♥', '♦', '♣'], RK = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+const PT = [['Royal flush', 250], ['Straight flush', 50], ['Four of a kind', 25], ['Full house', 9], ['Flush', 6], ['Straight', 4], ['Three of a kind', 3], ['Two pair', 2], ['Jacks or better', 1]];
+let deck, hand, held, phase = 'bet', bet = 1, cr = +G.store.get('ag-draw-cr') || 100;
+const setCr = v => { cr = v; G.store.set('ag-draw-cr', cr); G.set('score', cr); G.best(cr) };
+function evalH(h) {
+  const r = h.map(k => k >> 2).sort((a, b) => a - b), s = h.map(k => k % 4), c = {}; r.forEach(x => c[x] = (c[x] || 0) + 1);
+  const cnt = Object.values(c).sort((a, b) => b - a), flush = s.every(x => x == s[0]);
+  const uniq = [...new Set(r)], str = uniq.length == 5 && (r[4] - r[0] == 4 || r.join() == '0,1,2,3,12');
+  if (str && flush) return r[0] == 8 ? 0 : 1;
+  if (cnt[0] == 4) return 2; if (cnt[0] == 3 && cnt[1] == 2) return 3; if (flush) return 4; if (str) return 5; if (cnt[0] == 3) return 6;
+  if (cnt[0] == 2 && cnt[1] == 2) return 7; if (cnt[0] == 2 && Object.keys(c).some(k => c[k] == 2 && +k >= 9)) return 8; return -1;
+}
+function pay(hl = -1) { G.$('pay').innerHTML = PT.map(([n, p], i) => `<span class="${i == hl ? 'on' : ''}">${n}</span><b class="${i == hl ? 'on' : ''}">${p * bet}</b>`).join('') }
+function render() { G.$('hand').innerHTML = hand.map((k, i) => { if (k == null) return '<button class="back"></button>'; const s = SU[k % 4], red = s == '♥' || s == '♦'; return `<button data-i="${i}" class="${red ? 'red' : ''}${held[i] ? ' held' : ''}" style="animation-delay:${i * 50}ms"><span>${RK[k >> 2]}</span><span>${s}</span><span class="m">${s}</span></button>` }).join('') }
+async function go() {
+  if (phase == 'bet') {
+    if (cr < bet) { if (cr <= 0) return G.overlay('Out of credits', 'Start again with 100.', () => { setCr(100); G.$('msg').textContent = 'Press Deal' }, 'Restart'); bet = cr; G.set("bet", bet); G.$("betb").textContent = "Bet " + bet }
+    setCr(cr - bet); deck = G.shuffle([...Array(52).keys()]); hand = deck.splice(0, 5); held = [0, 0, 0, 0, 0].map(() => false); phase = 'hold';
+    G.$('go').textContent = 'Draw cards'; G.$('betb').disabled = true; G.$('msg').textContent = 'Tap cards to hold'; render(); pay(evalH(hand)); G.sfx('tap');
+  } else {
+    hand = hand.map((k, i) => held[i] ? k : deck.pop()); phase = 'bet'; render();
+    const h = evalH(hand), win = h >= 0 ? PT[h][1] * bet : 0; pay(h);
+    G.$('msg').textContent = h >= 0 ? `${PT[h][0]} — win ${win}` : 'No win'; G.$('msg').style.color = h >= 0 ? 'var(--g)' : 'var(--muted)';
+    if (win) { setCr(cr + win); G.sfx('win') } else G.sfx('bad');
+    G.$('go').textContent = 'Deal'; G.$('betb').disabled = false;
+  }
+}
+G.$('hand').onclick = e => { const b = e.target.closest('button'); if (!b || phase != 'hold' || b.dataset.i == null) return; const i = +b.dataset.i; held[i] = !held[i]; b.classList.toggle('held', held[i]); G.sfx('tap') };
+G.$('go').onclick = go;
+G.$('betb').onclick = () => { bet = bet % 5 + 1; G.$('betb').textContent = 'Bet ' + bet; G.set('bet', bet); pay() };
+addEventListener('keydown', e => { if (e.key == ' ' || e.key == 'Enter') { e.preventDefault(); go() } const i = '12345'.indexOf(e.key); if (i >= 0 && phase == 'hold') { held[i] = !held[i]; render() } });
+hand = [null, null, null, null, null]; held = []; render(); pay(); setCr(cr);
+</script>
+</body>
+</html>
