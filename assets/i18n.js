@@ -552,7 +552,7 @@ Not found|Bulunamadı`;
     lang, T,
     pick: (en, tr) => lang === 'tr' && tr != null ? tr : en,
     addNames(map) { Object.entries(map).forEach(([en, tr]) => tr && NAMES.set(en, tr)) },
-    set(l) { try { localStorage.setItem('ag-lang', l) } catch (e) {} location.reload() },
+    set(l) { if (window.DIL) DIL.set(l); else try { localStorage.setItem('ag-lang', l) } catch (e) {} location.reload() },
     switcher() {
       const d = document.createElement('div'); d.className = 'lang'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', 'Language'); d.dataset.notr = '';
       d.innerHTML = `<button data-l="en" class="${lang == 'en' ? 'on' : ''}">EN</button><button data-l="tr" class="${lang == 'tr' ? 'on' : ''}">TR</button>`;

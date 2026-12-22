@@ -87,6 +87,7 @@ footer{margin-top:90px;padding:28px 0 max(36px,env(safe-area-inset-bottom));bord
 footer .sleep .argun{width:74px;height:auto}
 footer .big{font:800 clamp(34px,7vw,84px)/.9 var(--head);letter-spacing:-.05em;color:var(--fg)}
 footer .big em{font-style:normal;color:var(--orange)}
+footer [data-social]{grid-column:1/-1}
 footer .legal{display:flex;gap:16px;flex-wrap:wrap;grid-column:1/-1}
 footer a:hover{color:var(--orange)}
 .ad{margin:36px 0 0;min-height:100px;text-align:center}

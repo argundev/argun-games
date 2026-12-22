@@ -215,7 +215,7 @@
     sec.innerHTML = `<h4><span>${L('More games', 'Diğer oyunlar')}</span><a href="../${file ? 'index.html' : ''}">${L('All ' + GAMES.length + ' →', 'Tümü (' + GAMES.length + ') →')}</a></h4><div class="mini">` +
       pool.map(g => `<a href="../${g.k}/${file ? 'index.html' : ''}" style="--h:var(--${g.h})"><span class="thumb"><svg viewBox="0 0 48 48">${g.s}</svg></span>${L(g.n, (TRN[g.k] || [])[0])}</a>`).join('') + '</div>' +
       '<div class="ad" data-ad="game" hidden></div>' +
-      `<footer class="gfoot"><span>© 2026 argun.dev</span><span><a href="../legal/privacy/${file ? 'index.html' : ''}">${L('Privacy', 'Gizlilik')}</a> · <a href="../legal/terms/${file ? 'index.html' : ''}">${L('Terms', 'Koşullar')}</a> · <a href="../legal/imprint/${file ? 'index.html' : ''}">${L('Imprint', 'Künye')}</a> · <a href="mailto:hello@argun.dev">hello@argun.dev</a></span></footer>`;
+      `<footer class="gfoot"><span data-social></span><span>© 2026 argun.dev</span><span><a href="../legal/privacy/${file ? 'index.html' : ''}">${L('Privacy', 'Gizlilik')}</a> · <a href="../legal/terms/${file ? 'index.html' : ''}">${L('Terms', 'Koşullar')}</a> · <a href="../legal/imprint/${file ? 'index.html' : ''}">${L('Imprint', 'Künye')}</a> · <a href="mailto:hello@argun.dev">hello@argun.dev</a></span></footer>`;
     document.body.append(sec);
   }
   const ad = document.createElement('script'); ad.src = '../assets/ads.js?v=20261216d'; ad.onload = () => window.AG_ADS && AG_ADS.scan(); document.head.append(ad);
