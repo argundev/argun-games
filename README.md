@@ -1,8 +1,14 @@
 <div align="center">
 
+**English** · [Türkçe](README.tr.md)
+
+</div>
+
+<div align="center">
+
 # Argun Games
 
-**Tarayıcıda oynanan 100 mini oyun. İndirme yok, üyelik yok, hemen oyna.**
+**100 mini games you can play in your browser. No downloads, no sign-up, just play.**
 
 [games.argun.dev](https://games.argun.dev) · [argun.dev](https://argun.dev)
 
@@ -10,47 +16,47 @@
 
 ---
 
-## Oyunlar
+## Games
 
-| Kategori | Oyun | Örnekler |
+| Category | Count | Examples |
 |---|---:|---|
 | Arcade | 35 | Snake, Bricks, Flap |
-| Bulmaca | 28 | Sudoku, Mines, Memory, Merge |
-| Refleks | 21 | Aim, Whack, React, Hue |
-| Masa | 16 | Tic-Tac-Toe, Four, Five, Boxes |
+| Puzzle | 28 | Sudoku, Mines, Memory, Merge |
+| Reflex | 21 | Aim, Whack, React, Hue |
+| Board | 16 | Tic-Tac-Toe, Four, Five, Boxes |
 
-## Öne çıkanlar
+## Highlights
 
-- **Anında açılır:** Her oyun tek bir hafif HTML sayfası.
-- **Mobil uyumlu:** Dokunmatik ve klavye kontrolleri.
-- **Tutarlı tasarım:** Bütün oyunlar ortak bir görsel dil kullanır.
+- **Opens instantly:** Each game is one lightweight HTML page.
+- **Works on phones:** Touch and keyboard controls.
+- **Consistent look:** All games share one visual style.
 
-## Proje yapısı
+## Project structure
 
 ```
-index.html          Ana sayfa (katalogdan otomatik oluşur)
-<oyun>/index.html   Her oyun kendi klasöründe
-assets/             Ortak stiller, oyun motoru yardımcıları, catalog.js
+index.html          Home page (built from the catalog)
+<game>/index.html   Each game has its own folder
+assets/             Shared styles, game helpers, catalog.js
 ```
 
-Yeni oyun eklemek için klasörünü oluşturup `assets/catalog.js` dosyasına bir satır eklemek yeterli.
+To add a game, create its folder and add one line to `assets/catalog.js`.
 
-## Yerelde çalıştırma
+## Run it locally
 
 ```bash
 python3 -m http.server 8080
 ```
 
-## Yayın
+## Deployment
 
-Dockerfile ile `nginx` üzerinde statik olarak yayınlanır.
+Served as a static site on `nginx`, using the included Dockerfile.
 
 ---
 
 <div align="center">
 
-Argun tarafından yapıldı · [argun.dev](https://argun.dev)
+Made by Argun · [argun.dev](https://argun.dev)
 
-© Argun. Tüm hakları saklıdır.
+© Argun. All rights reserved.
 
 </div>
